@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: modforge-server
+    runtime: node
+    plan: free
+    buildCommand: echo ok
+    startCommand: node server.cjs
+    healthCheckPath: /api/health
+    envVars:
+      - key: MF_ALLOWED_ORIGIN
+        sync: false
+      - key: MF_ADMIN_SECRET
+        generateValue: true
