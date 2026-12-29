@@ -94,6 +94,8 @@
     return { good: good, bad: bad, reject: !good.length && !!bad.length };
   }
 
+  window.MF_COMPAT = { targets: targets, inFabric: inFabric, inMaven: inMaven, supported: supported };
+
   function banner(title, lines, color) {
     var old = document.getElementById("mf-compat"); if (old) old.remove();
     var b = el("div", "position:fixed;top:12px;left:12px;right:12px;max-width:440px;margin:auto;z-index:100001;background:#0f1117;color:#eef3fb;border:2px solid " + color + ";border-radius:14px;padding:12px;direction:rtl;font-family:Cairo,sans-serif");

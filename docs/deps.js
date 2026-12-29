@@ -160,10 +160,12 @@
     ov.appendChild(box); document.body.appendChild(ov); search();
   }
 
+  window.MF_ZIP = { readZip: readZip, writeZip: writeZip, text: text, inspect: inspect };
+
   /* يراقب اختيار الملفات بدون ما يغير عمل الموقع */
   document.addEventListener("change", function (ev) {
     var t = ev.target;
-    if (!t || t.type !== "file" || !t.files || !t.files[0]) return;
+    if (!t || t.getAttribute("data-mf") || t.type !== "file" || !t.files || !t.files[0]) return;
     var file = t.files[0];
     if (!/\.jar$/i.test(file.name) || file.size > 150 * 1048576) return;
     file.arrayBuffer().then(function (buf) {
