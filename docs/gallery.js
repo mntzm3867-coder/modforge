@@ -137,9 +137,15 @@
     }
     load();
   }
-  function init() {
-    var f = el("button", BTN + ";position:fixed;bottom:14px;left:14px;z-index:9999;box-shadow:0 4px 14px #0008", "🖼 صور وقدرات");
-    f.onclick = open; document.body.appendChild(f);
+  /* الزر داخل قسم الإضافات */
+  var btn;
+  function mount() {
+    var input = document.querySelector('[data-testid="addon-file"]');
+    if (!input || (btn && btn.isConnected)) return;
+    var section = input.closest("section") || input.parentNode;
+    if (!btn) { btn = el("button", BTN + ";width:100%;margin:0 0 12px", "🖼 صور وقدرات المودات"); btn.type = "button"; btn.onclick = open; }
+    section.parentNode.insertBefore(btn, section);
   }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
+  new MutationObserver(mount).observe(document.documentElement, { childList: true, subtree: true });
+  mount();
 })();

@@ -127,10 +127,8 @@
   }
 
   function build() {
-    root = el("div", "position:fixed;inset:0;z-index:99998;background:#0f1117;color:#eef3fb;overflow:auto;direction:rtl;padding:14px;font-family:Cairo,sans-serif;display:none");
+    root = el("div", "position:fixed;top:0;left:0;right:0;bottom:0;z-index:99998;background:#0f1117;color:#eef3fb;overflow:auto;direction:rtl;padding:14px;font-family:Cairo,sans-serif;display:none");
     var body = el("div", "max-width:520px;margin:0 auto");
-    var x = el("button", BTN, "✕ إغلاق"); x.onclick = function () { root.style.display = "none"; };
-    body.appendChild(x);
     body.appendChild(el("h2", "margin:6px 0", "➕ إضافات كاملة"));
     body.appendChild(el("p", "color:#94a3b8;margin:0 0 10px", "تضيف مود كامل داخل مودك: ابنِ مودك، ارفعه هنا، أضف المودات، ونزّل ملف واحد."));
     var verSel = el("select", FIELD);
@@ -174,10 +172,30 @@
     body.appendChild(el("p", "color:#94a3b8;font-size:12px", "⚖️ أغلب المودات تمنع إعادة نشرها داخل مود ثاني. استعمل الملف لنفسك، أو خذ إذن صاحب المود قبل النشر."));
     root.appendChild(body); document.body.appendChild(root);
   }
-  function init() {
-    var f = el("button", BTN + ";position:fixed;bottom:14px;right:14px;margin:0;z-index:9999;background:#6d28d9;box-shadow:0 4px 14px #0008", "➕ إضافات كاملة");
-    f.onclick = function () { if (!root) build(); root.style.display = "block"; };
-    document.body.appendChild(f);
+  /* تبويب بالشريط العلوي، والقسم يظهر تحت الشريط */
+  var tab;
+  function hide() { if (root) root.style.display = "none"; if (tab) tab.style.outline = ""; }
+  function show() {
+    if (!root) build();
+    window.scrollTo(0, 0);
+    var bar = document.querySelector('[data-testid="tabs-scroll"]');
+    root.style.top = Math.max(0, bar.getBoundingClientRect().bottom) + "px";
+    root.style.display = "block"; tab.style.outline = "2px solid #8b5cf6";
   }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
+  function mount() {
+    var navs = document.querySelectorAll('[data-testid^="nav-"]');
+    if (!navs.length) return;
+    if (!tab) {
+      tab = el("button", "white-space:nowrap;flex:none;background:transparent;border:1px solid transparent;color:inherit;cursor:pointer", "➕ إضافات كاملة");
+      tab.type = "button"; tab.setAttribute("data-mf-tab", "full"); tab.onclick = show;
+    }
+    var after = document.querySelector('[data-testid="nav-addons"]') || navs[navs.length - 1];
+    if (!tab.isConnected) {
+      tab.className = (document.querySelector('[data-testid="nav-build"]') || after).className.replace(/\b(active|on)\b/g, "");
+      after.parentNode.insertBefore(tab, after.nextSibling);
+    }
+  }
+  document.addEventListener("click", function (e) { if (e.target.closest && e.target.closest('[data-testid^="nav-"]')) hide(); }, true);
+  new MutationObserver(mount).observe(document.documentElement, { childList: true, subtree: true });
+  mount();
 })();
