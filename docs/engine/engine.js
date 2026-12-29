@@ -21006,16 +21006,6 @@ window.MF_ANALYZE = (function () {
         confidence: 0.5
       });
     });
-    /* 6) وصفات */
-    (manifest.recipeIds || []).slice(0, 6).forEach(function (rid) {
-      var shortId = rid.split("/").pop();
-      add({
-        id: "recipe." + shortId, name: shortId, nameAr: shortId, kind: "recipe", trigger: "craft",
-        mechanism: "وصفة من ملفات بيانات المود (" + rid + ")",
-        evidence: { classes: [], ids: [manifest.ns + ":" + shortId], sounds: [], keys: [], lang: [] },
-        confidence: 0.75
-      });
-    });
     return emptyProfile(fp, modMeta, "local", null, caps, manifest);
   }
   function mainItemOf(manifest) {

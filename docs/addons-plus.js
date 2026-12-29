@@ -99,7 +99,7 @@
   function banner(title, lines, color) {
     var old = document.getElementById("mf-compat"); if (old) old.remove();
     var b = el("div", "position:fixed;top:12px;left:12px;right:12px;max-width:440px;margin:auto;z-index:100001;background:#0f1117;color:#eef3fb;border:2px solid " + color + ";border-radius:14px;padding:12px;direction:rtl;font-family:Cairo,sans-serif");
-    b.id = "mf-compat"; b.appendChild(el("b", "display:block;margin-bottom:4px", title));
+    b.id = "mf-compat"; b.className = "mf-sys"; b.appendChild(el("b", "display:block;margin-bottom:4px", title));
     lines.forEach(function (l) { b.appendChild(el("div", "font-size:13px", l)); });
     var x = el("button", FIELD + ";margin-top:8px;cursor:pointer", "تمام"); x.onclick = function () { b.remove(); }; b.appendChild(x);
     document.body.appendChild(b);

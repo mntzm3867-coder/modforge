@@ -57,6 +57,44 @@
     }).catch(function () {});
   }
 
+  /* أنيميشن توضيحي بأسلوب البكسل: شخصية، هدف، جزيئات، اهتزاز ورقم الضرر */
+  var COL = { lightning: "#fde047", beam: "#c084fc", teleport: "#e879f9", area_damage: "#fb7185", ignite: "#fb923c", iceburst: "#7dd3fc", heal: "#4ade80", rain: "#60a5fa", summon: "#f0abfc", spawn_aimed: "#facc15" };
+  function animate(cv, cap) {
+    var c = cv.getContext("2d"), t = 0, fx = cap.effect, col = COL[fx] || "#e5e7eb", G = 138;
+    function r(x, y, w, h, k) { c.fillStyle = k; c.fillRect(x | 0, y | 0, w, h); }
+    function guy(x, skin, shirt, hit) {
+      var b = hit ? "#fff" : shirt;
+      r(x, G - 44, 16, 16, hit ? "#fff" : skin); r(x + 3, G - 39, 3, 3, "#111"); r(x + 10, G - 39, 3, 3, "#111");
+      r(x, G - 28, 16, 16, b); r(x - 5, G - 28, 5, 14, b); r(x + 16, G - 28, 5, 14, b);
+      r(x + 1, G - 12, 6, 12, "#334155"); r(x + 9, G - 12, 6, 12, "#334155");
+    }
+    function sparks(x, y, p, n, k) { for (var i = 0; i < n; i++) { var a = i * 6.283 / n + i, d = p * (30 + (i % 3) * 14); r(x + Math.cos(a) * d, y + Math.sin(a) * d * 0.7 + p * p * 20, 4, 4, i % 3 ? k : "#fff"); } }
+    function frame() {
+      if (!cv.isConnected) return;
+      t = (t + 1) % 120;
+      var p = t / 120, hit = p > 0.45 && p < 0.75, q = (p - 0.45) / 0.3, i, me = 44, foe = 250, friendly = fx === "heal";
+      c.save(); c.clearRect(0, 0, 320, 170);
+      if (hit && !friendly && t % 4 < 2) c.translate(3, -2);
+      r(-4, -4, 328, 174, "#0b1020"); for (i = 0; i < 20; i++) r((i * 67) % 320, (i * 29) % 70, 2, 2, "#475569");
+      for (i = 0; i < 21; i++) { r(i * 16, G, 16, 6, i % 2 ? "#4d7c0f" : "#65a30d"); r(i * 16, G + 6, 16, 30, i % 2 ? "#713f12" : "#854d0e"); }
+      if (fx === "teleport" && p > 0.4) me = foe - 44;
+      guy(me, "#f2c79b", "#6366f1", false);
+      if (!friendly) guy(foe, "#86b36b", "#7f1d1d", hit && t % 6 < 3);
+      if (p < 0.4) sparks(me + 8, G - 24, 1 - p / 0.4, 10, col); /* شحن */
+      if (fx === "beam" && p > 0.4 && p < 0.75) { r(me + 22, G - 27, foe - me - 22, 12, col); r(me + 22, G - 23, foe - me - 22, 4, "#fff"); }
+      if (fx === "lightning" && hit) { var x = foe + 8, y = 0; for (i = 0; i < 9; i++) { var nx = foe + 8 + (i % 2 ? 9 : -9); r(Math.min(x, nx), y, Math.abs(nx - x) + 4, 4, col); r(nx, y, 5, 14, "#fff"); x = nx; y += 12; } }
+      if (fx === "spawn_aimed" && p > 0.2 && p <= 0.45) { var k = (p - 0.2) / 0.25; r(me + 20 + (foe - me - 20) * k, G - 30 - Math.sin(k * 3.14) * 40, 10, 10, col); r(me + 8 + (foe - me - 20) * k, G - 28 - Math.sin(k * 3.14) * 34, 6, 6, "#fff"); }
+      if (fx === "rain" && p > 0.3 && p < 0.85) for (i = 0; i < 16; i++) r(foe - 60 + i * 9, (t * 7 + i * 31) % G, 3, 12, col);
+      if (fx === "ignite" && hit) for (i = 0; i < 18; i++) r(foe - 6 + (i * 7) % 28, G - (t * 3 + i * 11) % 52, 5, 7, i % 2 ? col : "#fde047");
+      if (fx === "iceburst" && hit) for (i = 0; i < 7; i++) r(foe - 26 + i * 11, G - 10 - (i % 3) * 13 * Math.min(1, q * 2), 8, 10 + (i % 3) * 13, i % 2 ? col : "#e0f2fe");
+      if (fx === "summon" && p > 0.35) for (i = 0; i < 3; i++) guy(90 + i * 42, "#c4b5fd", "#7c3aed", false);
+      if (fx === "heal" && p > 0.3) for (i = 0; i < 9; i++) { var hx = me - 18 + (i * 13) % 52, hy = G - (t + i * 17) % 70; r(hx, hy, 3, 11, col); r(hx - 4, hy + 4, 11, 3, col); }
+      if (hit && !friendly) { sparks(foe + 8, G - 24, q, 22, col); if (fx === "area_damage") { c.strokeStyle = col; c.lineWidth = 5; c.beginPath(); c.arc(foe + 8, G - 20, 6 + q * 60, 0, 6.3); c.stroke(); } c.fillStyle = "#fff"; c.font = "bold 18px monospace"; c.fillText("-" + (cap.dmg || "?"), foe - 2, G - 52 - q * 26); }
+      c.restore(); requestAnimationFrame(frame);
+    }
+    frame();
+  }
+
   function modrinthImages(group, box) {
     var ids = [group.modId, group.key].filter(function (s, i, a) { return /^[\w-]{3,60}$/.test(s || "") && a.indexOf(s) === i; });
     var note = el("div", "color:#94a3b8;font-size:12px", "نبحث عن صور…");
@@ -87,18 +125,29 @@
     body.appendChild(el("h4", "margin:14px 0 6px", "صور من Modrinth"));
     var imgs = el("div"); body.appendChild(imgs); modrinthImages(group, imgs);
     body.appendChild(el("h4", "margin:14px 0 6px", "القدرات"));
-    var seen = {}, any = false;
+    var seen = {}, groups = { skill: [], entity: [], weapon: [], item: [] };
     (group.versions || []).forEach(function (v) {
       (v.caps || []).forEach(function (cap) {
-        var k = cap.id + "|" + cap.effect; if (seen[k]) return; seen[k] = any = true;
-        var card = el("div", "background:#161a23;border-radius:12px;padding:10px;margin-bottom:10px");
-        card.appendChild(el("b", "", cap.nameAr || cap.name || cap.id));
-        card.appendChild(el("div", "color:#94a3b8;font-size:12px;margin:4px 0", (FX[cap.effect] || cap.effect) + " • ضرر " + cap.dmg + " • مدى " + cap.radius + " • انتظار " + cap.cooldownSec + " ثانية"));
-        card.appendChild(link("▶ شوف هذي القدرة", "https://www.youtube.com/results?search_query=" + encodeURIComponent(group.name + " " + (cap.name || "") + " minecraft")));
-        body.appendChild(card);
+        var kind = cap.kind === "cap" ? "skill" : cap.kind, k = kind + "|" + cap.id;
+        if (seen[k] || !groups[kind]) return; seen[k] = true; groups[kind].push(cap);
       });
     });
-    if (!any) body.appendChild(el("div", "color:#94a3b8", "هذا المود ما مسجلة إله قدرات."));
+    if (!groups.skill.length) body.appendChild(el("div", "color:#fbbf24;margin-bottom:8px", "هذا المود ما بيه قدرات خاصة."));
+    groups.skill.forEach(function (cap) {
+      var card = el("div", "background:#161a23;border-radius:12px;padding:10px;margin-bottom:10px");
+      card.appendChild(el("b", "", cap.nameAr || cap.name || cap.id));
+      var cv = el("canvas", "width:100%;border-radius:10px;margin:8px 0;image-rendering:pixelated"); cv.width = 320; cv.height = 170;
+      card.appendChild(cv);
+      card.appendChild(el("div", "color:#94a3b8;font-size:12px", "أنيميشن توضيحي، مو لقطة من اللعبة"));
+      card.appendChild(link("▶ شوفها بفيديو حقيقي", "https://www.youtube.com/results?search_query=" + encodeURIComponent(group.name + " " + (cap.name || "") + " minecraft")));
+      body.appendChild(card);
+      setTimeout(function () { animate(cv, cap); }, 0);
+    });
+    [["entity", "🐉 المخلوقات"], ["weapon", "⚔ الأسلحة"], ["item", "💎 العناصر"]].forEach(function (x) {
+      if (!groups[x[0]].length) return;
+      body.appendChild(el("h4", "margin:14px 0 6px", x[1]));
+      body.appendChild(el("div", "background:#161a23;border-radius:12px;padding:10px;line-height:2", groups[x[0]].map(function (c) { return c.nameAr || c.name || c.id; }).join(" • ")));
+    });
   }
 
   var BTN = "background:#232838;color:#eef;border:1px solid #3a4157;border-radius:10px;padding:8px 14px;font:inherit;cursor:pointer";

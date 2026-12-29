@@ -93,6 +93,7 @@
   function show(file, buf, info) {
     var ov = el("div", "position:fixed;inset:0;z-index:100000;background:#000b;display:flex;align-items:center;justify-content:center;padding:14px;direction:rtl;font-family:Cairo,sans-serif");
     var box = el("div", "background:#0f1117;color:#eef3fb;border:1px solid #3a4157;border-radius:16px;padding:16px;width:100%;max-width:420px;max-height:88vh;overflow:auto");
+    box.className = "mf-sys";
     box.appendChild(el("h3", "margin:0 0 4px", "⚠️ هذا المود يحتاج مودات"));
     box.appendChild(el("div", "color:#94a3b8;font-size:12px;margin-bottom:8px", file.name + " • " + info.loader));
     var row = el("label", "display:block;margin-bottom:10px;font-size:13px", "إصدار ماين كرافت: ");
