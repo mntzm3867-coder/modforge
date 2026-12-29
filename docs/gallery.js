@@ -1,8 +1,7 @@
-/* معرض المودات: صور من Modrinth + معاينة توضيحية لقدرات كل مود بالجدار */
+/* معرض المودات: صور من CurseForge و Modrinth + فيديوهات قدرات المودات */
 (function () {
   "use strict";
   var FX = { lightning: "صاعقة", beam: "شعاع", teleport: "انتقال", area_damage: "ضرر منطقة", ignite: "إشعال", iceburst: "انفجار جليد", heal: "شفاء", rain: "مطر", summon: "استدعاء", spawn_aimed: "إطلاق موجّه" };
-  var COL = { lightning: "#fde047", beam: "#a78bfa", teleport: "#c084fc", area_damage: "#f87171", ignite: "#fb923c", iceburst: "#7dd3fc", heal: "#4ade80", rain: "#60a5fa", summon: "#f0abfc", spawn_aimed: "#facc15" };
 
   function el(tag, css, text) {
     var e = document.createElement(tag);
@@ -23,32 +22,39 @@
     var i = el("img", css); i.src = src; i.loading = "lazy"; i.alt = ""; return i;
   }
 
-  /* رسم توضيحي متحرك للقدرة */
-  function animate(cv, effect) {
-    var c = cv.getContext("2d"), W = cv.width, H = cv.height, col = COL[effect] || "#94a3b8", t = 0;
-    function dot(x, y, r, color) { c.fillStyle = color; c.fillRect(x - r, y - r, r * 2, r * 2); }
-    function frame() {
-      if (!cv.isConnected) return;
-      t = (t + 1) % 90; var p = t / 90, i, a;
-      c.clearRect(0, 0, W, H);
-      dot(0, H, 0, col); c.fillStyle = "#1f2937"; c.fillRect(0, H - 14, W, 14);
-      var me = 34, foe = W - 40, y = H - 28;
-      if (effect === "teleport") me = p < 0.5 ? 34 : foe - 30;
-      dot(me, y, 10, "#e5e7eb");
-      if (effect !== "heal") dot(foe, y, 10, "#ef4444");
-      c.strokeStyle = col; c.fillStyle = col; c.lineWidth = 3;
-      if (effect === "lightning" && p > 0.3 && p < 0.7) { c.beginPath(); c.moveTo(foe - 8, 0); c.lineTo(foe + 8, H / 3); c.lineTo(foe - 6, H / 2); c.lineTo(foe, y - 10); c.stroke(); }
-      else if (effect === "beam") { c.fillRect(me + 12, y - 4, (foe - me - 24) * Math.min(1, p * 2), 8); }
-      else if (effect === "area_damage" || effect === "iceburst") { c.beginPath(); c.arc(foe, y, 5 + p * 45, 0, 7); c.stroke(); if (effect === "iceburst") for (i = 0; i < 8; i++) { a = i * 0.785; dot(foe + Math.cos(a) * p * 55, y + Math.sin(a) * p * 40, 3, col); } }
-      else if (effect === "ignite") { for (i = 0; i < 9; i++) dot(foe - 12 + i * 3, y + 8 - ((t * 2 + i * 13) % 40), 3, i % 2 ? col : "#fde047"); }
-      else if (effect === "heal") { for (i = 0; i < 6; i++) { var hx = me - 20 + i * 9, hy = y - ((t + i * 15) % 50); c.fillRect(hx - 1, hy - 5, 3, 11); c.fillRect(hx - 5, hy - 1, 11, 3); } }
-      else if (effect === "rain") { for (i = 0; i < 18; i++) c.fillRect(W * 0.45 + i * 9, (t * 4 + i * 23) % (H - 16), 2, 9); }
-      else if (effect === "summon") { for (i = 0; i < 3; i++) dot(me + 40 + i * 30, H - 14 - Math.min(14, p * 40), 8, col); }
-      else if (effect === "teleport") { for (i = 0; i < 10; i++) { a = i * 0.63 + t / 8; dot(me + Math.cos(a) * 20, y + Math.sin(a) * 20, 2, col); } }
-      else if (effect !== "lightning") dot(me + (foe - me) * p, y - Math.sin(p * 3.14) * 30, 6, col);
-      requestAnimationFrame(frame);
-    }
-    frame();
+  function link(text, url) {
+    var a = el("a", BTN + ";display:inline-block;text-decoration:none;margin:0 0 8px 8px", text);
+    a.href = url; a.target = "_blank"; a.rel = "noopener noreferrer"; return a;
+  }
+  function media(path, q) { return getJson(server() + path + "?q=" + encodeURIComponent(q)); }
+
+  function curse(q, box) {
+    box.textContent = "";
+    box.appendChild(link("🔎 افتح في CurseForge", "https://www.curseforge.com/minecraft/search?class=mc-mods&search=" + encodeURIComponent(q)));
+    var note = el("div", "color:#94a3b8;font-size:12px", "نبحث في CurseForge…"); box.appendChild(note);
+    media("/api/curse", q).then(function (j) {
+      if (!j.enabled) { note.textContent = "صور CurseForge داخل الموقع تحتاج مفتاح بالسيرفر."; return; }
+      note.textContent = j.items.length ? "نتائج البحث (تأكد من اسم المود):" : "ماكو نتائج.";
+      j.items.forEach(function (m) {
+        box.appendChild(el("b", "display:block;margin:10px 0 6px", m.name));
+        m.images.forEach(function (u) { var im = safeImg(u, "width:100%;border-radius:10px;margin-bottom:8px;max-height:260px;object-fit:contain"); if (im) box.appendChild(im); });
+      });
+    }).catch(function () { note.textContent = "تعذر الجلب من CurseForge."; });
+  }
+
+  function videos(q, box) {
+    var s = encodeURIComponent(q + " minecraft mod showcase");
+    box.appendChild(link("▶ يوتيوب", "https://www.youtube.com/results?search_query=" + s));
+    box.appendChild(link("♪ تيك توك", "https://www.tiktok.com/search?q=" + s));
+    var list = el("div"); box.appendChild(list);
+    media("/api/videos", q).then(function (j) {
+      j.items.forEach(function (v) {
+        if (!/^[\w-]{11}$/.test(v.id)) return;
+        var f = el("iframe", "width:100%;aspect-ratio:16/9;border:0;border-radius:10px;margin-bottom:10px");
+        f.src = "https://www.youtube-nocookie.com/embed/" + v.id; f.title = v.title || ""; f.allow = "fullscreen; encrypted-media; picture-in-picture"; f.allowFullscreen = true;
+        list.appendChild(f);
+      });
+    }).catch(function () {});
   }
 
   function modrinthImages(group, box) {
@@ -74,8 +80,13 @@
     body.textContent = "";
     var b = el("button", BTN, "→ رجوع"); b.onclick = back; body.appendChild(b);
     body.appendChild(el("h3", "margin:12px 0 8px", group.name));
+    body.appendChild(el("h4", "margin:14px 0 6px", "🎬 فيديوهات القدرات"));
+    var vids = el("div"); body.appendChild(vids); videos(group.name, vids);
+    body.appendChild(el("h4", "margin:14px 0 6px", "🖼 صور من CurseForge"));
+    var cf = el("div"); body.appendChild(cf); curse(group.name, cf);
+    body.appendChild(el("h4", "margin:14px 0 6px", "صور من Modrinth"));
     var imgs = el("div"); body.appendChild(imgs); modrinthImages(group, imgs);
-    body.appendChild(el("h4", "margin:14px 0 6px", "القدرات (رسم توضيحي، مو لقطة من اللعبة)"));
+    body.appendChild(el("h4", "margin:14px 0 6px", "القدرات"));
     var seen = {}, any = false;
     (group.versions || []).forEach(function (v) {
       (v.caps || []).forEach(function (cap) {
@@ -83,9 +94,8 @@
         var card = el("div", "background:#161a23;border-radius:12px;padding:10px;margin-bottom:10px");
         card.appendChild(el("b", "", cap.nameAr || cap.name || cap.id));
         card.appendChild(el("div", "color:#94a3b8;font-size:12px;margin:4px 0", (FX[cap.effect] || cap.effect) + " • ضرر " + cap.dmg + " • مدى " + cap.radius + " • انتظار " + cap.cooldownSec + " ثانية"));
-        var cv = el("canvas", "width:100%;max-width:320px;background:#0b0d12;border-radius:8px"); cv.width = 240; cv.height = 90;
-        card.appendChild(cv); body.appendChild(card);
-        setTimeout(function () { animate(cv, cap.effect); }, 0);
+        card.appendChild(link("▶ شوف هذي القدرة", "https://www.youtube.com/results?search_query=" + encodeURIComponent(group.name + " " + (cap.name || "") + " minecraft")));
+        body.appendChild(card);
       });
     });
     if (!any) body.appendChild(el("div", "color:#94a3b8", "هذا المود ما مسجلة إله قدرات."));
@@ -103,7 +113,15 @@
       getJson(server() + "/api/addons").then(function (j) {
         (function list() {
           body.textContent = "";
-          if (!(j.groups || []).length) body.textContent = "ماكو مودات منشورة بعد.";
+          var inp = el("input", "width:100%;box-sizing:border-box;margin-bottom:8px;padding:10px;border-radius:10px;border:1px solid #3a4157;background:#161a23;color:#eef;font:inherit");
+          inp.placeholder = "ابحث عن أي مود (بالإنكليزي)";
+          var go = el("button", BTN + ";width:100%;margin-bottom:12px", "بحث");
+          go.onclick = function () {
+            var q = inp.value.trim(); if (!q) return;
+            detail(body, { name: q, versions: [] }, list);
+          };
+          body.appendChild(inp); body.appendChild(go);
+          if (!(j.groups || []).length) body.appendChild(el("div", "", "ماكو مودات منشورة بعد."));
           (j.groups || []).forEach(function (g) {
             var row = el("button", BTN + ";display:flex;align-items:center;gap:10px;width:100%;margin-bottom:8px;text-align:right");
             var lg = safeImg(g.logo, "width:44px;height:44px;border-radius:8px;object-fit:cover"); if (lg) row.appendChild(lg);

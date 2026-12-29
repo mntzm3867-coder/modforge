@@ -43,7 +43,7 @@ const DATA_DIR = process.env.MF_DATA_DIR || path.join(ROOT, "server-data");
 const DATA_FILE = path.join(DATA_DIR, "addons.json");
 const SEED_FILE = path.join(ROOT, "server-data", "addons.seed.json");
 const PORT = parseInt(process.env.PORT || "3000", 10);
-const SERVER_VERSION = "3.1.0";
+const SERVER_VERSION = "3.2.0";
 
 const LIMITS = {
   body: 8 * 1024 * 1024,        /* 8MB — بيانات وصفية فقط (الشعار png صغير) */
@@ -625,6 +625,49 @@ function readBody(req, res, cb, cors) {
   req.on("error", () => {});
 }
 
+/* ============ وسيط CurseForge و YouTube — المفاتيح تبقى بالسيرفر فقط ============ */
+const extCache = new Map(); /* 10 دقائق حتى ما تخلص الحصة */
+function extGet(url, headers) {
+  return new Promise((resolve, reject) => {
+    const hit = extCache.get(url);
+    if (hit && Date.now() - hit.at < 600000) return resolve(hit.data);
+    const r = https.get(url, { headers: Object.assign({ "Accept": "application/json", "User-Agent": "modforge" }, headers || {}), timeout: 9000 }, (res) => {
+      let buf = "";
+      res.on("data", (c) => { buf += c; });
+      res.on("end", () => {
+        try {
+          if (res.statusCode !== 200) throw new Error("HTTP " + res.statusCode);
+          const data = JSON.parse(buf);
+          if (extCache.size > 200) extCache.clear();
+          extCache.set(url, { at: Date.now(), data });
+          resolve(data);
+        } catch (e) { reject(e); }
+      });
+    });
+    r.on("timeout", () => r.destroy(new Error("timeout")));
+    r.on("error", reject);
+  });
+}
+async function handleMedia(kind, q, res, cors) {
+  const key = process.env[kind === "curse" ? "MF_CURSEFORGE_KEY" : "MF_YOUTUBE_KEY"] || "";
+  if (!key) return ok(res, { enabled: false, items: [] }, cors);
+  if (!q) return ok(res, { enabled: true, items: [] }, cors);
+  try {
+    let items;
+    if (kind === "curse") {
+      const j = await extGet("https://api.curseforge.com/v1/mods/search?gameId=432&classId=6&pageSize=5&sortField=2&sortOrder=desc&searchFilter=" + encodeURIComponent(q), { "x-api-key": key });
+      items = (j.data || []).map((m) => ({
+        name: m.name, url: (m.links && m.links.websiteUrl) || "",
+        images: [m.logo && m.logo.url].concat((m.screenshots || []).map((x) => x.url)).filter(Boolean).slice(0, 8)
+      }));
+    } else {
+      const j = await extGet("https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&safeSearch=strict&maxResults=3&q=" + encodeURIComponent(q + " minecraft mod showcase") + "&key=" + encodeURIComponent(key));
+      items = (j.items || []).map((v) => ({ id: v.id && v.id.videoId, title: v.snippet && v.snippet.title })).filter((v) => v.id);
+    }
+    return ok(res, { enabled: true, items }, cors);
+  } catch (e) { log("تعذر " + kind + ": " + e.message); return bad(res, 502, "تعذر الجلب من " + kind, cors); }
+}
+
 /* ============ الخادم ============ */
 loadStore();
 const bootThen = GH.enabled() ? ghPull() : Promise.resolve();
@@ -662,6 +705,11 @@ const server = http.createServer((req, res) => {
     }
     /* طلبات API من أصل مرفوض → رفض (يكتب ويقرأ بس من أصول مسموحة) */
     if (req.headers.origin && !cors) return badCode(res, 403, "أصل غير مسموح (CORS) — أضف أصل موقعك بـ MF_ALLOWED_ORIGIN", "origin", null);
+
+    if ((pathname === "/api/curse" || pathname === "/api/videos") && req.method === "GET") {
+      const q = cleanStr(new URL(req.url, "http://x").searchParams.get("q"), 80);
+      return handleMedia(pathname === "/api/curse" ? "curse" : "youtube", q, res, cors);
+    }
 
     if (pathname === "/api/addons" && req.method === "GET") {
       const h = String(req.headers["x-mf-token"] || "");
