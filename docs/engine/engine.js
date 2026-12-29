@@ -22325,7 +22325,7 @@ function s9edAddon(ed, inst) {
       return { size: size, entries: entries };
     },
     addonFetchEntries: async function (file, index) {
-      var RE_FETCH = /(META-INF\/(neo)?mods\.toml$|fabric\.mod\.json$|quilt\.mod\.json$|mcmod\.info$|pack\.mcmeta$|assets\/[a-z0-9_.-]+\/lang\/[a-z_-]+\.json$|assets\/[a-z0-9_.-]+\/sounds\.json$)/i;
+      var RE_FETCH = /(META-INF\/(neoforge\.)?mods\.toml$|fabric\.mod\.json$|quilt\.mod\.json$|mcmod\.info$|pack\.mcmeta$|assets\/[a-z0-9_.-]+\/lang\/[a-z_-]+\.json$|assets\/[a-z0-9_.-]+\/sounds\.json$)/i;
       var RE_LOGO = /^(assets\/[a-z0-9_.-]+\/)?(icon|logo|modlogo|pack)\.png$/i;
       async function inflateRaw(u8) {
         var st = new Blob([u8]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
@@ -22508,7 +22508,7 @@ function s9edAddon(ed, inst) {
       return { size: size, entries: entries };
     },
     addonFetchEntries: async function (file, index) {
-      var RE_FETCH = /(META-INF\/(neo)?mods\.toml$|fabric\.mod\.json$|quilt\.mod\.json$|mcmod\.info$|pack\.mcmeta$|assets\/[a-z0-9_.-]+\/lang\/[a-z_-]+\.json$|assets\/[a-z0-9_.-]+\/sounds\.json$)/i;
+      var RE_FETCH = /(META-INF\/(neoforge\.)?mods\.toml$|fabric\.mod\.json$|quilt\.mod\.json$|mcmod\.info$|pack\.mcmeta$|assets\/[a-z0-9_.-]+\/lang\/[a-z_-]+\.json$|assets\/[a-z0-9_.-]+\/sounds\.json$)/i;
       var RE_LOGO = /^(assets\/[a-z0-9_.-]+\/)?(icon|logo|modlogo|pack)\.png$/i;
       async function inflateRaw(u8) {
         var st = new Blob([u8]).stream().pipeThrough(new DecompressionStream("deflate-raw"));

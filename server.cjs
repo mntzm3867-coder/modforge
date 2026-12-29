@@ -11,6 +11,16 @@
  * - الشعار: PNG/JPEG/WebP فقط (فحص بصمة الملف الحقيقية، مو الامتداد).
  * - CORS: مقفول على أصل موقعك (MF_ALLOWED_ORIGIN) + أصل الخادم نفسه.
  *
+ * v3.1.0 — إصلاح «تعذر النشر المشترك» (502):
+ * - الرد يُرسل للزبون أولاً، والحفظ على القرص يتم بعده بمؤجّل مُجمّع — استضافات بالتشغيل
+ *   الساخن (Bonto وغيرها) تعيد تشغيل التطبيق لحظة تغيّر ملف، فكانت تقتل الاتصال وسط
+ *   الرد ويرى المستخدم 502 رغم أن العملية تمت فعلاً. الآن العملية تتم والرد يوصل.
+ * - سحب بيانات GitHub عند الإقلاع أصبح يدمج (اتحاد بالأحدث) بدل الكتابة فوق المحلي —
+ *   إعادة تشغيل وسط نشر ما تعود لبيانات أقدم وما تمسح نسخة.
+ * - نفس الجرة الفعلية (نفس بصمة التعريف + نفس المحرك) تُستبدل ما تكررت، حتى لو
+ *   تغيّر إصدار ماين كرافت المختار بالواجهة بين الرفعين — وتبقى النسخة الأوضح معلومات.
+ * - رسائل الأخطاء صارت بمدلول واضح (code: name_taken / not_owner / full_versions …).
+ *
  * التشغيل:
  *   PORT=3000 MF_ADMIN_SECRET=... MF_ALLOWED_ORIGIN=https://user.github.io node server.cjs
  *
@@ -33,7 +43,7 @@ const DATA_DIR = process.env.MF_DATA_DIR || path.join(ROOT, "server-data");
 const DATA_FILE = path.join(DATA_DIR, "addons.json");
 const SEED_FILE = path.join(ROOT, "server-data", "addons.seed.json");
 const PORT = parseInt(process.env.PORT || "3000", 10);
-const SERVER_VERSION = "3.0.0";
+const SERVER_VERSION = "3.1.0";
 
 const LIMITS = {
   body: 8 * 1024 * 1024,        /* 8MB — بيانات وصفية فقط (الشعار png صغير) */
@@ -76,12 +86,14 @@ function safeEq(a, b) {
 
 /* ============ التخزين ============ */
 let store = { v: 2, groups: [] };
+let fromSeed = false;
 
 function loadStore() {
   try {
     if (!fs.existsSync(DATA_FILE) && fs.existsSync(SEED_FILE)) {
       fs.mkdirSync(DATA_DIR, { recursive: true });
       fs.copyFileSync(SEED_FILE, DATA_FILE);
+      fromSeed = true;
       log("استُصلحت البيانات من البذرة المحزومة");
     }
   } catch (e) { log("تعذر استصلاح البذرة: " + e.message); }
@@ -92,8 +104,29 @@ function loadStore() {
     }
   } catch (e) { log("تعذر قراءة مخزن الإضافات: " + e.message); }
 }
-function saveStore() {
-  /* كتابة فورية متزامنة (ملف صغير) — ما فيه فقد بيانات لو انطفاى الخادم وسط طلبات متتالية */
+/* ============ الحفظ بعد إرسال الرد (مؤجّل ومُجمّع) ============
+   ليش؟ استضافة بالتشغيل الساخن تراقب تغيّر الملفات وتعيد تشغيل التطبيق لحظة الكتابة —
+   لو كتبنا قبل الرد، انقتل الاتصال والزبون يشوف 502 رغم أن العملية تمت.
+   الحل: نعلّم «متسخ» ونرد للزبون فوراً، وبعد ما يوصل الرد (finish) نكتب بتأخير قصير،
+   والكتابات المتتالية تنجمع بملف واحد — تشغيل واحد بدل تشغيل لكل نشر. */
+let dirty = false;
+let saveTimer = null;
+function markDirty() { dirty = true; }
+function scheduleSave(res) {
+  const kick = () => {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(flushSave, 300);
+  };
+  try { if (res && !res.writableEnded && typeof res.once === "function") res.once("finish", kick); else kick(); }
+  catch (e) { kick(); }
+}
+function flushSave() {
+  if (!dirty) return;
+  dirty = false;
+  writeStoreNow();
+}
+function writeStoreNow() {
+  /* كتابة ذرّية (tmp ثم rename) — ما فيه فقد بيانات لو انطفاى الخادم وسط الكتابة */
   try {
     fs.mkdirSync(DATA_DIR, { recursive: true });
     const tmp = DATA_FILE + ".tmp";
@@ -148,6 +181,58 @@ function ghRequest(method, bodyObj) {
     req.end();
   });
 }
+/* ============ دمج آمن: اتحاد المجموعات والنسخ — الأحدث يفوز وما ينحذف شيء ============
+   يستعمل عند سحب بيانات GitHub بعد الإقلاع: لو انعاد تشغيل التطبيق (تشغيل ساخن) بعد نشر
+   وقبل رفع البيانات إلى GitHub، الدمج يحافظ على النسخة المحلية الأحدث بدل التراجع عنها. */
+function mergeGroups(localArr, remoteArr) {
+  const byKey = new Map();
+  const putG = (g) => {
+    if (!g || !g.key) return;
+    const ex = byKey.get(g.key);
+    if (!ex || (g.updatedAt || 0) > (ex.updatedAt || 0)) byKey.set(g.key, g);
+  };
+  (localArr || []).forEach(putG);
+  (remoteArr || []).forEach(putG);
+  const out = [];
+  byKey.forEach((g) => {
+    const ex = (localArr || []).find((x) => x.key === g.key);
+    const base = (ex && (ex.updatedAt || 0) >= (g.updatedAt || 0)) ? ex : g;
+    const vmap = new Map();
+    const putV = (v) => {
+      if (!v || !v.vid) return;
+      const old = vmap.get(v.vid);
+      if (!old || (v.uploadedAt || 0) > (old.uploadedAt || 0)) vmap.set(v.vid, v);
+    };
+    ((base && base.versions) || []).forEach(putV);
+    /* المجموعة الأخرى المحتملة (المحلية أو البعيدة) — نسخها تدخل الدمج بالأحدث يفوز */
+    const other = (base === ex) ? g : ex;
+    ((other && other.versions) || []).forEach(putV);
+    /* نفس الجرة الفعلية (نفس البصمة + نفس المحرك) → نسخة وحدة: الأحدث معلومات مع الحفاظ على vid الأصل */
+    const byJar = new Map();
+    const versions = [...vmap.values()].sort((a, b) => (b.uploadedAt || 0) - (a.uploadedAt || 0));
+    const vers = [];
+    versions.forEach((v) => {
+      if (v.profileFp) {
+        const k = v.profileFp + "|" + String(v.loader || "").toLowerCase();
+        const ex2 = byJar.get(k);
+        if (ex2) {
+          const keepMc = (!v.mc || v.mc === "؟") ? ex2.mc : v.mc;
+          const keepJar = (!v.jarName || v.jarName === "mod.jar") ? ex2.jarName : v.jarName;
+          const merged = Object.assign({}, ex2, v, { mc: keepMc, jarName: keepJar, vid: ex2.vid });
+          const idx = vers.findIndex((x) => x.vid === ex2.vid);
+          if (idx >= 0) vers[idx] = merged; else vers.push(merged);
+          byJar.set(k, merged);
+          return;
+        }
+        byJar.set(k, v);
+      }
+      vers.push(v);
+    });
+    out.push(Object.assign({}, base, { versions: vers }));
+  });
+  return out;
+}
+
 async function ghPull() {
   if (!GH.enabled()) return;
   const r = await ghRequest("GET");
@@ -157,14 +242,15 @@ async function ghPull() {
       const raw = Buffer.from(String(r.json.content).replace(/\s+/g, ""), "base64").toString("utf8");
       const j = JSON.parse(raw);
       if (j && Array.isArray(j.groups)) {
-        store = { v: 2, groups: j.groups };
+        /* دمج بدل الكتابة فوق — النسخ المحلية الأحدث ما تنمسح أبداً */
+        store = { v: 2, groups: mergeGroups(fromSeed ? [] : store.groups, j.groups) };
         try {
           fs.mkdirSync(DATA_DIR, { recursive: true });
           const tmp = DATA_FILE + ".tmp";
           fs.writeFileSync(tmp, JSON.stringify(store));
           fs.renameSync(tmp, DATA_FILE);
         } catch (e2) {}
-        log("استُرجعت البيانات من مستودع GitHub (" + store.groups.length + " مود) — الحفظ دائم حتى بعد إعادة التشغيل");
+        log("استُرجعت البيانات من مستودع GitHub — اندمجت مع المحلي بدون فقد أي نسخة");
         return;
       }
     } catch (e) { log("بيانات GitHub تالفة — كمل بالملف المحلي: " + e.message); }
@@ -351,6 +437,8 @@ function json(res, code, obj, extra) {
 }
 function ok(res, data, extra) { json(res, 200, Object.assign({ ok: true }, data), extra); }
 function bad(res, code, msg, extra) { json(res, code, { ok: false, error: msg }, extra); }
+/* رفض مع مدلول واضح (code) داخل الجسم + ترويسات CORS */
+function badCode(res, code, msg, errCode, cors) { json(res, code, { ok: false, error: msg, code: errCode }, cors || {}); }
 
 /* ============ الرد العلني: بلا tokenHash نهائياً — فقط mine لصاحبه ============ */
 function publicGroup(g, viewerHash) {
@@ -377,35 +465,44 @@ function ownerHashFrom(body) {
 }
 
 function handlePublish(body, res, cors) {
-  if (!body || typeof body !== "object") return bad(res, 400, "حمولة ناقصة", cors);
+  if (!body || typeof body !== "object") return badCode(res, 400, "حمولة ناقصة", "bad_payload", cors);
   const hash = ownerHashFrom(body);
-  if (!hash) return bad(res, 400, "سر المالك ناقص — يُرسل تلقائياً من الموقع (حدّث نسخة الموقع)", cors);
+  if (!hash) return badCode(res, 400, "سر المالك ناقص — الموقع يرسله تلقائياً وقت النشر. حدّث نسخة الموقع (docs/index.html) وأعد المحاولة", "bad_token", cors);
   /* الشعار: PNG/JPEG/WebP فقط — أي صيغة ثانية تُرفض بوضوح */
   const rawLogo = (body.mod && typeof body.mod.logo === "string") ? body.mod.logo : "";
   if (rawLogo && !validLogo(rawLogo))
-    return bad(res, 400, "الشعار لازم يكون PNG أو JPEG أو WebP (بحد 512KB) — صيغ ثانية تنرفض", cors);
+    return badCode(res, 400, "الشعار لازم يكون PNG أو JPEG أو WebP (بحد 512KB) — صيغ ثانية تنرفض", "bad_logo", cors);
   const entry = sanitizeVersionEntry(body);
-  if (!entry.vid) return bad(res, 400, "معرف النسخة ناقص", cors);
+  if (!entry.vid) return badCode(res, 400, "معرف النسخة ناقص", "bad_vid", cors);
   const key = normKey(entry.name) || normKey(entry.modId) || ("mod-" + entry.vid.replace(/[^a-z0-9]+/gi, "-").toLowerCase());
   let g = groupOf(key);
+  let replaceIdx = -1; /* نفس الجرة الفعلية موجودة (بصمة + محرك) → نستبدلها بدل التكرار */
   if (g) {
-    /* مجموعة موجودة → نشر فوقها لصاحبها فقط */
-    const i = g.versions.findIndex((v) => v.vid === entry.vid);
+    /* مجموعة موجودة → النشر فوقها لصاحبها فقط */
+    let i = g.versions.findIndex((v) => v.vid === entry.vid);
+    /* نفس الجرة برقم نسخة مختلف — مثلا أُعيد رفعها بعد تغيير إصدار ماين كرافت المختار
+       بالواجهة: نعتبرها نفس النسخة ونستبدلها، ما تنحفظ مرتين وما تمسح نسخة ثانية */
+    if (i < 0 && entry.profileFp) {
+      const j2 = g.versions.findIndex((v) => v.profileFp && v.profileFp === entry.profileFp && String(v.loader || "").toLowerCase() === String(entry.loader || "").toLowerCase());
+      if (j2 >= 0) i = j2;
+    }
     if (i >= 0) {
       /* فوق نسخة موجودة → مالك هذي النسخة تحديداً */
       if (!g.versions[i].tokenHash || g.versions[i].tokenHash !== hash)
-        return bad(res, 403, "النسخة موجودة ومنشورة من رافعها — النشر فوقها لصاحبها فقط", cors);
+        return badCode(res, 403, "النسخة موجودة ومنشورة من رافعها — النشر فوقها لصاحبها فقط", "not_owner", cors);
+      replaceIdx = i;
     } else {
       /* نسخة جديدة بنفس المود → صاحب المجموعة فقط */
       const isOwner = g.versions.some((v) => v.tokenHash && v.tokenHash === hash);
-      if (!isOwner) return bad(res, 403, "هذا المود منشور من رافع آخر — إضافة نسخة له لصاحبه فقط", cors);
+      if (!isOwner)
+        return badCode(res, 403, "المود «" + g.name + "» منشور من رافع آخر — إضافة نسخة جديدة له لصاحبه فقط. لو أنت نشرته، انشر من نفس المتصفح اللي نشر النسخة الأولى", "name_taken", cors);
       if (g.versions.length >= LIMITS.versionsPerGroup)
-        return bad(res, 403, "وصلنا الحد الأقصى للنسخ لهذا المود (" + LIMITS.versionsPerGroup + ") — ما نحذف القديم؛ نرفض الجديد", cors);
+        return badCode(res, 403, "وصلنا الحد الأقصى للنسخ لهذا المود (" + LIMITS.versionsPerGroup + ") — ما نحذف القديم؛ نرفض الجديد", "full_versions", cors);
     }
   } else {
     /* مود جديد — إذا الجدار ممتلئ: نرفض الجديد وما نسحب القديم */
     if (store.groups.length >= LIMITS.groups)
-      return bad(res, 403, "الجدار وصل الحد الأقصى (" + LIMITS.groups + " مود) — ما نحذف مودات قديمة؛ نرفض الجديد", cors);
+      return badCode(res, 403, "الجدار وصل الحد الأقصى (" + LIMITS.groups + " مود) — ما نحذف مودات قديمة؛ نرفض الجديد", "full_wall", cors);
     g = { key, name: entry.name, modId: entry.modId, logo: entry.logo, description: entry.description, author: entry.author, license: entry.license, createdAt: Date.now(), updatedAt: Date.now(), versions: [] };
     store.groups.push(g);
   }
@@ -417,12 +514,22 @@ function handlePublish(body, res, cors) {
   if (entry.license) g.license = entry.license;
   if (entry.modId && !g.modId) g.modId = entry.modId;
   entry.tokenHash = hash;
-  const idx = g.versions.findIndex((v) => v.vid === entry.vid);
-  if (idx >= 0) g.versions[idx] = entry; else g.versions.push(entry);
+  if (replaceIdx >= 0) {
+    /* استبدال نفس الجرة — نحتفظ بـ vid وmc واسم الجرة الأصلية إن كانت الأوضح (مثلا بدل «mod.jar» و«؟») */
+    const oldV = g.versions[replaceIdx];
+    if (!entry.mc || entry.mc === "؟") entry.mc = oldV.mc;
+    if (!entry.jarName || entry.jarName === "mod.jar") entry.jarName = oldV.jarName;
+    entry.vid = oldV.vid;
+    g.versions[replaceIdx] = entry;
+  } else {
+    const idx = g.versions.findIndex((v) => v.vid === entry.vid);
+    if (idx >= 0) g.versions[idx] = entry; else g.versions.push(entry);
+  }
   touchGroup(g);
-  saveStore();
+  markDirty();
+  scheduleSave(res);
   ok(res, { group: publicGroup(g, hash) }, cors);
-  log("نشر: " + g.name + " [" + entry.loader + " " + entry.mc + "] قدرات=" + entry.caps.length);
+  log("نشر: " + g.name + " [" + entry.loader + " " + entry.mc + "] قدرات=" + entry.caps.length + (replaceIdx >= 0 ? " (استبدال نفس الجرة)" : ""));
 }
 
 function handleEdit(body, res, cors) {
@@ -441,7 +548,8 @@ function handleEdit(body, res, cors) {
     if (patch.caps && Array.isArray(patch.caps)) v.caps = sanitizeCaps(patch.caps);
   }
   touchGroup(g);
-  saveStore();
+  markDirty();
+  scheduleSave(res);
   ok(res, { group: publicGroup(g, hash) }, cors);
   log("تعديل: " + g.name + " [" + v.vid + "]");
 }
@@ -467,7 +575,8 @@ function handleDelete(body, res, cors) {
     if (!mine) return bad(res, 403, "حذف المود كله فقط لمن رفع كل نسخه — احذف نسخك أنت تحديداً", cors);
     store.groups = store.groups.filter((x) => x.key !== g.key);
   }
-  saveStore();
+  markDirty();
+  scheduleSave(res);
   ok(res, { groups: allGroups(hash || (isAdmin ? "" : "")) }, cors);
   log("حذف: " + g.name + (body2.vid ? " [" + body2.vid + "]" : " كامل") + (isAdmin ? " (أدمن)" : ""));
 }
@@ -532,9 +641,11 @@ const server = http.createServer((req, res) => {
   }
 
   if (pathname === "/api/health") {
+    const totalVersions = store.groups.reduce((n, g) => n + (g.versions || []).length, 0);
     return ok(res, {
       ts: Date.now(), v: SERVER_VERSION,
-      groups: store.groups.length,
+      groups: store.groups.length, versions: totalVersions,
+      uptime: Math.round(process.uptime()),
       adminEnabled: !!ADMIN_SECRET,
       persist: GH.enabled() ? "file+github" : "file",
       originLock: !!(process.env.MF_ALLOWED_ORIGIN || "")
@@ -547,10 +658,10 @@ const server = http.createServer((req, res) => {
     const rl = rateCheck(clientIp(req), kind);
     if (!rl.ok) {
       log("تجاوز حد الطلبات: " + clientIp(req) + " (" + kind + ")");
-      return bad(res, 429, "طلبات كثيرة — انتظر " + rl.retry + " ثانية وعد محاولة", Object.assign({ "Retry-After": String(rl.retry) }, cors || {}));
+      return badCode(res, 429, "طلبات كثيرة — انتظر " + rl.retry + " ثانية وعد محاولة", "rate", Object.assign({ "Retry-After": String(rl.retry) }, cors || {}));
     }
     /* طلبات API من أصل مرفوض → رفض (يكتب ويقرأ بس من أصول مسموحة) */
-    if (req.headers.origin && !cors) return bad(res, 403, "أصل غير مسموح (CORS) — أضف أصل موقعك بـ MF_ALLOWED_ORIGIN");
+    if (req.headers.origin && !cors) return badCode(res, 403, "أصل غير مسموح (CORS) — أضف أصل موقعك بـ MF_ALLOWED_ORIGIN", "origin", null);
 
     if (pathname === "/api/addons" && req.method === "GET") {
       const h = String(req.headers["x-mf-token"] || "");
