@@ -21870,7 +21870,7 @@ function s9edAddon(ed, inst) {
     if (mc.indexOf("26.") !== 0) return false;
     if (k === "healthbar" || k === "cutboard") return true;
     if (mc.indexOf("26.4") === 0) return false;
-    if (/^26\.(1|2)($|\.)/.test(mc) && (k === "structure" || k === "decor")) return true;
+    if (/^26\.(1|2)($|\.)/.test(mc) && ["structure", "decor", "machine", "cookpot", "ferment"].indexOf(k) >= 0) return true;
     return ["title", "world", "biome", "hud", "mob", "vehicle", "pet"].indexOf(k) >= 0;
   }
   var s9validateRaw = s9validate;
@@ -21881,6 +21881,7 @@ function s9edAddon(ed, inst) {
     Object.keys(S9.feats).forEach(function (k) {
       (S9.feats[k] || []).forEach(function (f) {
         if (mfBrokenKind(mc, k)) v.problems.push("قسم «" + k + "» (" + (f.slug || "") + ") ما ينبني على " + mc + " حالياً — اختر إصدار 1.21.1 أو احذفه");
+        else if (/^26\.(1|2)($|\.)/.test(mc) && (k === "block" || k === "item") && ((f.gen && f.gen.on) || (f.loot && f.loot.on) || (f.boss && f.boss.on))) v.problems.push("على " + mc + " طفّي توليد الخام وصناديق الغنائم وغنيمة البوس من «" + (f.slug || k) + "»");
         else if (mc === "1.20.1" && ((f.trade && f.trade.on) || (f.tradeRows && f.tradeRows.length))) v.problems.push("تاجر القروي ما مدعوم على 1.20.1 — طفّيه من «" + (f.slug || k) + "»");
       });
     });
