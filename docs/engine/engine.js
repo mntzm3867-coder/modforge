@@ -22267,6 +22267,21 @@ function s9edAddon(ed, inst) {
       try { this.addonPersistCaps(inst); } catch (e2) {}
       return true;
     },
+    /* [حفظ المشروع] حتى ما يضيع شي من تعيد تحميل الصفحة */
+    stateExport: function () {
+      return { meta: S9.meta, feats: S9.feats, tab: S9.tab, uid: S9.uid, itemModTex: S9.itemModTex, libJars: window.MF_LIBJARS || null };
+    },
+    stateImport: function (st) {
+      if (!st || !st.feats) return 0;
+      var n = 0;
+      Object.keys(st.feats).forEach(function (k) { S9.feats[k] = st.feats[k] || []; n += S9.feats[k].length; });
+      if (st.meta) Object.assign(S9.meta, st.meta);
+      if (st.tab) S9.tab = st.tab;
+      S9.uid = Math.max(S9.uid || 0, st.uid || 0);
+      S9.itemModTex = st.itemModTex || null;
+      if (st.libJars) window.MF_LIBJARS = Object.assign(st.libJars, window.MF_LIBJARS || {});
+      return n;
+    },
     addonSnapshotSave: function () {
       try {
         var snap = (S9.feats.addon || []).map(function (inst) {
