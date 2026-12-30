@@ -15733,8 +15733,7 @@ function mfgwweaponLoaderFiles(cfg, f, bases, loader, opts, files) {
 "\tpublic static final Map<String, Supplier<Item>> BY_ID = new HashMap<>();\n" +
 "\n" +
 "\tprivate static void reg(String id, GodWandSkill skill, int mode) {\n" +
-"\t\t" + cls2 + "Item it = new " + cls2 + "Item(skill, mode);\n" +
-"\t\tDeferredHolder<Item, Item> h = ITEMS.register(id, () -> it);\n" +
+"\t\tDeferredHolder<Item, Item> h = ITEMS.register(id, () -> new " + cls2 + "Item(skill, mode));\n" +
 "\t\tWEAPONS.add(h);\n" +
 "\t\tBY_ID.put(id, h);\n" +
 "\t\tSHAPE_BY_ITEM.put(id, \"GILGAMESH\");\n" +
@@ -21810,6 +21809,85 @@ function s9edAddon(ed, inst) {
     Object.keys(patch || {}).forEach(function (k) { try { __ui[id][k] = patch[k]; } catch (e) {} });
     return __ui[id];
   }
+  /* ==================== [إصلاحات البناء] حسب نتايج البناء الحقيقي على GitHub ==================== */
+  function mfBuildFixFiles(cfg, res) {
+    var mc = String(cfg.mc || ""), files = (res && res.files) || [];
+    var is26 = mc.indexOf("26.") === 0, pre264 = is26 && mc.indexOf("26.4") !== 0, old26 = /^26\.(1|2)($|\.)/.test(mc);
+    var has = function (end) { return files.some(function (x) { return String(x.path).slice(-end.length) === end; }); };
+    files.forEach(function (x) {
+      if (typeof x.content !== "string") return;
+      var p = String(x.path), c = x.content;
+      if (/\.java$/.test(p)) {
+        if (/\bItemStack\b/.test(c) && c.indexOf("import net.minecraft.world.item.ItemStack;") < 0) c = c.replace(/^(package [^\n]*\n)/, "$1\nimport net.minecraft.world.item.ItemStack;\n");
+        if (/Entity\.java$/.test(p) && !/BlockEntity\.java$/.test(p)) c = c.replace(/\bthis\.level\b(?!\s*\()/g, "this.level()");
+        if (/\/Commands\.java$/.test(p)) c = c.replace(/\bclass Commands\b/, "class ModCommands").replace(/\bpublic Commands\(/g, "public ModCommands(");
+        if (is26) c = c.replace(/MobEffects\.CONFUSION\b/g, "MobEffects.NAUSEA");
+        if (pre264) {
+          if (c.indexOf("BlockSoundSets") >= 0) {
+            c = c.replace(/import net\.minecraft\.world\.level\.block\.sounds\.BlockSoundSets;/g, "import net.minecraft.world.level.block.SoundType;")
+              .replace(/(net\.minecraft\.world\.level\.block\.sounds\.)?\bBlockSoundSets\./g, "net.minecraft.world.level.block.SoundType.");
+          }
+          c = c.replace(/\.spawns\(/g, ".spawnEgg(");
+        }
+        if (old26) {
+          c = c.replace(/providers\.number\.ints\./g, "providers.number.").replace(/\bEntityTypes\b/g, "EntityType").replace(/InputConstants\.Type\.KEYBOARD/g, "InputConstants.Type.KEYSYM");
+          c = c.replace(/(import net\.minecraft\.world\.entity\.EntityType;\s*\n)(?=[\s\S]*\1)/g, "");
+        }
+        if (mc.indexOf("1.21") === 0) c = c.replace(/vc\.vertex\(m, (\w+), (\w+), 0\.0F\)\.color\(r, g, b, a\)\.endVertex\(\);/g, "vc.addVertex(m, $1, $2, 0.0F).setColor(r, g, b, a);");
+        if (old26) c = c.replace(/Holder\.direct\(new ConstantValue\(([^()]*)\)\)/g, "ConstantValue.exactly($1)");
+        if (mc === "1.20.1") c = c.replace(/ctx\.positionMatrix\(\)/g, "ctx.matrixStack().last().pose()");
+        if (/\/OptGwweapon\.java$/.test(p) && !has("/GwWandItem.java")) {
+          var a = c.indexOf("if (st.getItem() instanceof GwWandItem wand)");
+          if (a >= 0) { var i = c.indexOf("{", a), d = 0; for (; i < c.length; i++) { if (c[i] === "{") d++; else if (c[i] === "}" && !--d) break; } c = c.slice(0, a) + c.slice(i + 1); }
+        }
+      }
+      if (/fabric\.mod\.json$/.test(p)) {
+        try {
+          var j = JSON.parse(c), ep = j.entrypoints || {};
+          Object.keys(ep).forEach(function (k) {
+            ep[k] = ep[k].map(function (e) { return typeof e === "string" && /\.Commands$/.test(e) ? e.replace(/Commands$/, "ModCommands") : e; })
+              .filter(function (e) { return typeof e !== "string" || e.indexOf(cfg.pkg + ".") !== 0 || has("/" + e.split("::")[0].split(".").join("/") + ".java"); });
+          });
+          c = JSON.stringify(j, null, 2);
+        } catch (eJ) {}
+      }
+      x.content = c;
+    });
+    if (!has("/GwWandItem.java") && has("/GwWheelBlocker.java")) {
+      files = res.files = files.filter(function (x) { return !/\/GwWheelBlocker\.java$/.test(x.path); });
+      files.forEach(function (x) { if (/mixins\.json$/.test(x.path) && typeof x.content === "string") x.content = x.content.replace(/\s*"GwWheelBlocker",?/g, "").replace(/,(\s*\])/g, "$1"); });
+    }
+    files.forEach(function (x) { if (/\/Commands\.java$/.test(x.path)) x.path = x.path.replace(/Commands\.java$/, "ModCommands.java"); });
+    return res;
+  }
+  var mfCollectFilesRaw = mfCollectFiles;
+  mfCollectFiles = function (cfg, feats, opts) { return mfBuildFixFiles(cfg, mfCollectFilesRaw(cfg, feats, opts)); };
+
+  /* الأقسام اللي ما تنبني على إصدار معين: نمنعها برسالة واضحة بدل ما يفشل البناء */
+  var MF_BROKEN_12111 = ["block", "item", "tool", "food", "itemmod", "enchNative", "enchNew", "brewing", "world", "biome", "machine", "keybind", "config", "sound", "vehicle", "pet", "tiers", "summon", "weapon", "cookpot", "ferment", "cutboard", "essentials", "altar", "portal", "gwweapon", "wand", "healthbar", "egg", "decor", "enchtable", "armor", "mob"];
+  function mfBrokenKind(mc, k) {
+    if (mc === "1.21.11") return MF_BROKEN_12111.indexOf(k) >= 0;
+    if (mc.indexOf("26.") !== 0) return false;
+    if (k === "healthbar" || k === "cutboard") return true;
+    if (mc.indexOf("26.4") === 0) return false;
+    if (/^26\.(1|2)($|\.)/.test(mc) && (k === "structure" || k === "decor")) return true;
+    return ["title", "world", "biome", "hud", "mob", "vehicle", "pet"].indexOf(k) >= 0;
+  }
+  var s9validateRaw = s9validate;
+  s9validate = function (mark) {
+    var v = s9validateRaw(mark);
+    var ld = s9$("mcLoader") ? s9$("mcLoader").value : "fabric", mc = s9$("mcVersion") ? String(s9$("mcVersion").value) : "";
+    if (ld !== "fabric") return v;
+    Object.keys(S9.feats).forEach(function (k) {
+      (S9.feats[k] || []).forEach(function (f) {
+        if (mfBrokenKind(mc, k)) v.problems.push("قسم «" + k + "» (" + (f.slug || "") + ") ما ينبني على " + mc + " حالياً — اختر إصدار 1.21.1 أو احذفه");
+        else if (mc === "1.20.1" && ((f.trade && f.trade.on) || (f.tradeRows && f.tradeRows.length))) v.problems.push("تاجر القروي ما مدعوم على 1.20.1 — طفّيه من «" + (f.slug || k) + "»");
+      });
+    });
+    v.ok = v.problems.length === 0;
+    return v;
+  };
+
   window.MF16_ENGINE = {
     version: "16.1-engine",
     setUi: __setUi,
