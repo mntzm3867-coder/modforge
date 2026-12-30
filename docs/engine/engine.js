@@ -6649,7 +6649,7 @@ function mfForgeCoreFiles(cfg, feats, opts, out, fabricJava) {
     imports.push("import net.minecraft.world.level.block.SoundType;");
     imports.push("import net.minecraft.world.level.block.state.BlockBehaviour;");
   }
-  if (IMPORTS.food) imports.push("import net.minecraft.world.food.FoodProperties;");
+  if (IMPORTS.food) imports.push("import net.minecraft.world.food.FoodProperties;", "import net.minecraft.world.effect.MobEffectInstance;", "import net.minecraft.world.effect.MobEffects;");
   if (IMPORTS.yj) {
     imports.push("import dev.yujiancraft.combat.technique.TechniqueMode;");
     imports.push("import dev.yujiancraft.formation.FormationMode;");
@@ -16058,10 +16058,14 @@ function mfHealthbarJava(cfg, f, flavor) {
     L.push("\t\tvc.addVertex(m, x2, y2, 0.0F).setColor(r, g, b, a);");
     L.push("\t\tvc.addVertex(m, x1, y2, 0.0F).setColor(r, g, b, a);");
   } else {
+    if (flavor === "neo") {
+      [["x1", "y1"], ["x2", "y1"], ["x2", "y2"], ["x1", "y2"]].forEach(function (q) { L.push("\t\tvc.addVertex(m, " + q[0] + ", " + q[1] + ", 0.0F).setColor(r, g, b, a);"); });
+    } else {
     L.push("\t\tvc.vertex(m, x1, y1, 0.0F).color(r, g, b, a).endVertex();");
     L.push("\t\tvc.vertex(m, x2, y1, 0.0F).color(r, g, b, a).endVertex();");
     L.push("\t\tvc.vertex(m, x2, y2, 0.0F).color(r, g, b, a).endVertex();");
     L.push("\t\tvc.vertex(m, x1, y2, 0.0F).color(r, g, b, a).endVertex();");
+    }
   }
   L.push("\t}");
   L.push("}");
@@ -21831,7 +21835,9 @@ function s9edAddon(ed, inst) {
     },
     /* توليد ملفات المشروع — النسبة تُحسب بعد العدّ الفعلي */
     generate: function (cfg, feats, opts) {
-      return mfCollectFiles(cfg, feats, Object.assign({ tree: [], withWorkflow: true }, opts || {}));
+      /* [إصلاح] فابرك: cfg.loader لازم يكون رقم إصدار المحمل مو كلمة fabric */
+      if (cfg && cfg.loader !== "forge" && cfg.loader !== "neo") cfg = Object.assign({}, cfg, { loader: window.MF_LOADER || CONST.FALLBACK_LOADER });
+      return mfCollectFiles(cfg, feats, Object.assign({ tree: [], withWorkflow: true, loader: cfg && cfg.loader !== "forge" && cfg.loader !== "neo" ? cfg.loader : undefined }, opts || {}));
     },
     countFeatures: function () {
       try { var n = 0; Object.keys(S9.feats).forEach(function (k) { n += (S9.feats[k] || []).length; }); return n; } catch (e) { return 0; }
