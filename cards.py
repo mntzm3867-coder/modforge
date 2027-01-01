@@ -1,4 +1,4 @@
-import base64,io,zipfile,os,sys,subprocess,shutil,time,functools,threading,http.server
+import re,base64,io,zipfile,os,sys,subprocess,shutil,time,functools,threading,http.server
 from playwright.sync_api import sync_playwright
 target=sys.argv[1]; l,m=target.split('-',1); root=os.getcwd(); JS=open('gen.js').read()
 H=functools.partial(http.server.SimpleHTTPRequestHandler,directory=root+'/site'); H.log_message=lambda *a:None
@@ -28,6 +28,14 @@ with sync_playwright() as p:
         os.makedirs(work,exist_ok=True); zipfile.ZipFile(io.BytesIO(base64.b64decode(r['zip']))).extractall(work)
         for f in ('/tmp/build.log','/tmp/server.log'):
             if os.path.exists(f): os.remove(f)
+        # المودات الأصلية وهمية بالاختبار، فنشيل الاعتمادية عليها
+        fj=work+'/src/main/resources/fabric.mod.json'
+        if os.path.exists(fj):
+            import json; j=json.load(open(fj)); [j['depends'].pop(x,None) for x in ('A','B')]; json.dump(j,open(fj,'w'))
+        for t in ('mods.toml','neoforge.mods.toml'):
+            tp=work+'/src/main/resources/META-INF/'+t
+            if os.path.exists(tp):
+                x=open(tp).read().split('[[dependencies.'); open(tp,'w').write('[[dependencies.'.join([x[0]]+[b for b in x[1:] if not re.search(r'modId\s*=\s*"[AB]"',b)]))
         shutil.rmtree('/tmp/res/testall',ignore_errors=True)
         c=subprocess.run(['python3',root+'/ci.py',work],capture_output=True,text=True,timeout=2400)
         try: st=open('/tmp/res/testall/status.txt').read().strip()
