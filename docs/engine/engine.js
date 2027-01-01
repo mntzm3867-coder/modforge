@@ -21275,6 +21275,7 @@ window.MF_ANALYZE = (function () {
   var KIND_AR = { skill: "قدرة", weapon: "سلاح", item: "عنصر", entity: "مخلوق", recipe: "وصفة", setting: "إعداد" };
 
   function slugOfCap(capId, idx) {
+    if (capId && typeof capId === "object") capId = capId.id || capId.name || "";
     var s = String(capId || "cap_" + idx).replace(/^(skill|class|weapon|item|entity|recipe)\./, "").replace(/[^a-zA-Z0-9]+/g, "_").replace(/^_+|_+$/g, "").toLowerCase();
     if (!s) s = "cap_" + idx;
     if (/^[0-9]/.test(s)) s = "cap_" + s;
@@ -21861,7 +21862,35 @@ function s9edAddon(ed, inst) {
     return res;
   }
   var mfCollectFilesRaw = mfCollectFiles;
-  mfCollectFiles = function (cfg, feats, opts) { return mfBuildFixFiles(cfg, mfCollectFilesRaw(cfg, feats, opts)); };
+  mfCollectFiles = function (cfg, feats, opts) {
+    /* [إصلاح] مود مُضاف يطلب التضمين بس ملف جرته ما موجود: لا تكتب libs/ بالمشروع لأن البناء يفشل */
+    var missing = [];
+    feats = (feats || []).map(function (x) {
+      var a = x && x.type === "addon" && x.addon;
+      if (!a || !a.embedding || !a.jar) return x;
+      var rec = (window.MF_LIBJARS || {})[a.jar];
+      if (rec && rec.bytes && rec.bytes.length) return x;
+      missing.push(a.modName || a.jar);
+      return Object.assign({}, x, { addon: Object.assign({}, a, { embedding: false }) });
+    });
+    if (missing.length) setTimeout(function () { alert("تنبيه: ملف المود (" + missing.join("، ") + ") ما موجود بالمتصفح، فانبنى مشروعك بدون المود الأصلي داخله. حتى تضمّه: احذفه من مشروعك وارفع ملف jar مالته من جديد."); }, 100);
+    /* [إصلاح] أسماء القدرات لازم تكون فريدة بين كل المودات المضافة، وإلا Java ترفض البناء */
+    var used = {};
+    feats = feats.map(function (x) {
+      var a = x && x.type === "addon" && x.addon;
+      if (!a || !a.caps) return x;
+      var caps = a.caps.map(function (c) {
+        var base = String(c.slug || "").replace(/^object_object(_\d+)?$/, "") || String(c.id || c.name || "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").replace(/^object_object(_\d+)?$/, "").slice(0, 28) || "cap";
+        if (/^[0-9]/.test(base)) base = "cap_" + base;
+        var u = base, k = 2;
+        while (used[u]) u = base + "_" + k++;
+        used[u] = true;
+        return Object.assign({}, c, { slug: u });
+      });
+      return Object.assign({}, x, { addon: Object.assign({}, a, { caps: caps }) });
+    });
+    return mfBuildFixFiles(cfg, mfCollectFilesRaw(cfg, feats, opts));
+  };
 
   /* الأقسام اللي ما تنبني على إصدار معين: نمنعها برسالة واضحة بدل ما يفشل البناء */
   var MF_BROKEN_12111 = ["block", "item", "tool", "food", "itemmod", "enchNative", "enchNew", "brewing", "world", "biome", "machine", "keybind", "config", "sound", "vehicle", "pet", "tiers", "summon", "weapon", "cookpot", "ferment", "cutboard", "essentials", "altar", "portal", "gwweapon", "wand", "healthbar", "egg", "decor", "enchtable", "armor", "mob"];
