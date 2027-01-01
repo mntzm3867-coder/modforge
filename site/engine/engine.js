@@ -21275,6 +21275,7 @@ window.MF_ANALYZE = (function () {
   var KIND_AR = { skill: "قدرة", weapon: "سلاح", item: "عنصر", entity: "مخلوق", recipe: "وصفة", setting: "إعداد" };
 
   function slugOfCap(capId, idx) {
+    if (capId && typeof capId === "object") capId = capId.id || capId.name || "";
     var s = String(capId || "cap_" + idx).replace(/^(skill|class|weapon|item|entity|recipe)\./, "").replace(/[^a-zA-Z0-9]+/g, "_").replace(/^_+|_+$/g, "").toLowerCase();
     if (!s) s = "cap_" + idx;
     if (/^[0-9]/.test(s)) s = "cap_" + s;
@@ -21836,6 +21837,7 @@ function s9edAddon(ed, inst) {
         if (mc.indexOf("1.21") === 0) c = c.replace(/vc\.vertex\(m, (\w+), (\w+), 0\.0F\)\.color\(r, g, b, a\)\.endVertex\(\);/g, "vc.addVertex(m, $1, $2, 0.0F).setColor(r, g, b, a);");
         if (old26) c = c.replace(/Holder\.direct\(new ConstantValue\(([^()]*)\)\)/g, "ConstantValue.exactly($1)");
         if (mc === "1.20.1") c = c.replace(/ctx\.positionMatrix\(\)/g, "ctx.matrixStack().last().pose()");
+        if (mc === "1.20.1") c = c.replace(/\.igniteForSeconds\((\d+)(\.0F)?\)/g, ".setSecondsOnFire($1)");
         if (/\/OptGwweapon\.java$/.test(p) && !has("/GwWandItem.java")) {
           var a = c.indexOf("if (st.getItem() instanceof GwWandItem wand)");
           if (a >= 0) { var i = c.indexOf("{", a), d = 0; for (; i < c.length; i++) { if (c[i] === "{") d++; else if (c[i] === "}" && !--d) break; } c = c.slice(0, a) + c.slice(i + 1); }
@@ -21861,7 +21863,35 @@ function s9edAddon(ed, inst) {
     return res;
   }
   var mfCollectFilesRaw = mfCollectFiles;
-  mfCollectFiles = function (cfg, feats, opts) { return mfBuildFixFiles(cfg, mfCollectFilesRaw(cfg, feats, opts)); };
+  mfCollectFiles = function (cfg, feats, opts) {
+    /* [إصلاح] مود مُضاف يطلب التضمين بس ملف جرته ما موجود: لا تكتب libs/ بالمشروع لأن البناء يفشل */
+    var missing = [];
+    feats = (feats || []).map(function (x) {
+      var a = x && x.type === "addon" && x.addon;
+      if (!a || !a.embedding || !a.jar) return x;
+      var rec = (window.MF_LIBJARS || {})[a.jar];
+      if (rec && rec.bytes && rec.bytes.length) return x;
+      missing.push(a.modName || a.jar);
+      return Object.assign({}, x, { addon: Object.assign({}, a, { embedding: false }) });
+    });
+    if (missing.length) setTimeout(function () { alert("تنبيه: ملف المود (" + missing.join("، ") + ") ما موجود بالمتصفح، فانبنى مشروعك بدون المود الأصلي داخله. حتى تضمّه: احذفه من مشروعك وارفع ملف jar مالته من جديد."); }, 100);
+    /* [إصلاح] أسماء القدرات لازم تكون فريدة بين كل المودات المضافة، وإلا Java ترفض البناء */
+    var used = {};
+    feats = feats.map(function (x) {
+      var a = x && x.type === "addon" && x.addon;
+      if (!a || !a.caps) return x;
+      var caps = a.caps.map(function (c) {
+        var base = String(c.slug || "").replace(/^object_object(_\d+)?$/, "") || String(c.id || c.name || "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").replace(/^object_object(_\d+)?$/, "").slice(0, 28) || "cap";
+        if (/^[0-9]/.test(base)) base = "cap_" + base;
+        var u = base, k = 2;
+        while (used[u]) u = base + "_" + k++;
+        used[u] = true;
+        return Object.assign({}, c, { slug: u });
+      });
+      return Object.assign({}, x, { addon: Object.assign({}, a, { caps: caps }) });
+    });
+    return mfBuildFixFiles(cfg, mfCollectFilesRaw(cfg, feats, opts));
+  };
 
   /* الأقسام اللي ما تنبني على إصدار معين: نمنعها برسالة واضحة بدل ما يفشل البناء */
   var MF_BROKEN_12111 = ["block", "item", "tool", "food", "itemmod", "enchNative", "enchNew", "brewing", "world", "biome", "machine", "keybind", "config", "sound", "vehicle", "pet", "tiers", "summon", "weapon", "cookpot", "ferment", "cutboard", "essentials", "altar", "portal", "gwweapon", "wand", "healthbar", "egg", "decor", "enchtable", "armor", "mob"];
@@ -21870,7 +21900,7 @@ function s9edAddon(ed, inst) {
     if (mc.indexOf("26.") !== 0) return false;
     if (k === "healthbar" || k === "cutboard") return true;
     if (mc.indexOf("26.4") === 0) return false;
-    if (/^26\.(1|2)($|\.)/.test(mc) && (k === "structure" || k === "decor")) return true;
+    if (/^26\.(1|2)($|\.)/.test(mc) && ["structure", "decor", "machine", "cookpot", "ferment"].indexOf(k) >= 0) return true;
     return ["title", "world", "biome", "hud", "mob", "vehicle", "pet"].indexOf(k) >= 0;
   }
   var s9validateRaw = s9validate;
@@ -21881,6 +21911,7 @@ function s9edAddon(ed, inst) {
     Object.keys(S9.feats).forEach(function (k) {
       (S9.feats[k] || []).forEach(function (f) {
         if (mfBrokenKind(mc, k)) v.problems.push("قسم «" + k + "» (" + (f.slug || "") + ") ما ينبني على " + mc + " حالياً — اختر إصدار 1.21.1 أو احذفه");
+        else if (/^26\.(1|2)($|\.)/.test(mc) && (k === "block" || k === "item") && ((f.gen && f.gen.on) || (f.loot && f.loot.on) || (f.boss && f.boss.on))) v.problems.push("على " + mc + " طفّي توليد الخام وصناديق الغنائم وغنيمة البوس من «" + (f.slug || k) + "»");
         else if (mc === "1.20.1" && ((f.trade && f.trade.on) || (f.tradeRows && f.tradeRows.length))) v.problems.push("تاجر القروي ما مدعوم على 1.20.1 — طفّيه من «" + (f.slug || k) + "»");
       });
     });
@@ -22265,6 +22296,21 @@ function s9edAddon(ed, inst) {
       inst.addon.recipes = !!on;
       try { this.addonPersistCaps(inst); } catch (e2) {}
       return true;
+    },
+    /* [حفظ المشروع] حتى ما يضيع شي من تعيد تحميل الصفحة */
+    stateExport: function () {
+      return { meta: S9.meta, feats: S9.feats, tab: S9.tab, uid: S9.uid, itemModTex: S9.itemModTex, libJars: window.MF_LIBJARS || null };
+    },
+    stateImport: function (st) {
+      if (!st || !st.feats) return 0;
+      var n = 0;
+      Object.keys(st.feats).forEach(function (k) { S9.feats[k] = st.feats[k] || []; n += S9.feats[k].length; });
+      if (st.meta) Object.assign(S9.meta, st.meta);
+      if (st.tab) S9.tab = st.tab;
+      S9.uid = Math.max(S9.uid || 0, st.uid || 0);
+      S9.itemModTex = st.itemModTex || null;
+      if (st.libJars) window.MF_LIBJARS = Object.assign(st.libJars, window.MF_LIBJARS || {});
+      return n;
     },
     addonSnapshotSave: function () {
       try {

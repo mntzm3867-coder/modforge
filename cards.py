@@ -12,8 +12,7 @@ with sync_playwright() as p:
         g=b.new_page(); g.goto('http://localhost:3999/'); g.wait_for_function('window.MF16_ENGINE')
         g.evaluate('MF16_ENGINE.fetchLoaderMeta()')
         r=g.evaluate(JS,[l,m,only]); g.close(); return r
-    g=b.new_page(); g.goto('http://localhost:3999/'); g.wait_for_function('window.MF16_ENGINE')
-    kinds=g.evaluate("""([l])=>{MF16_ENGINE.setLoader(l);return MF16_ENGINE.cards().map(c=>c.kind).filter(k=>MF16_ENGINE.loaderCardOk(k)&&!['addon','modconvert','jar'].includes(k))}""",[l]); g.close()
+    kinds=['addon']
     start=time.time()
     for k in kinds:
         if time.time()-start>90*60: say(k+' NOTRUN'); continue

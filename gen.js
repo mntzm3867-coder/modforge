@@ -1,6 +1,9 @@
 ([l,m,only])=>{const E=MF16_ENGINE;E.setProjectMeta({modName:'Test All',modId:'testall',modPackage:'com.example.testall',author:'ci',repoName:'testall'});E.setLoader(l);E.setMcVersion(m);E.clearFeatures();window.MF_LOADER="0.20.1";
-const skipped={};const kinds=E.cards().map(c=>c.kind).filter(k=>E.loaderCardOk(k)&&!['addon','modconvert','jar'].includes(k)&&(!only||k===only));
-for(const k of kinds){const d=E.featureDefaults(k);const p={};
+const skipped={};const kinds=E.cards().map(c=>c.kind).filter(k=>E.loaderCardOk(k)&&!['modconvert','jar'].includes(k)&&(!only||k===only)&&(only==='addon'||k!=='addon'));
+if(only==='addon'){const fx=["summon","spawn_aimed","lightning","beam","teleport","area_damage","ignite","iceburst","heal","rain"];
+ const cap=(n,i)=>({id:'cap.'+n+i,slug:'object_object',name:n,nameAr:'قدرة '+i,effect:n,cooldownSec:'15',dmg:'6',radius:'5',durability:'100'});
+ for(const m of ['A','B'])E.featureAdd('addon',{addon:{modId:m,modName:'TON 618 '+m,jar:'mod.jar',embedding:true,ownerName:'o',license:'MIT',profileFp:'',recipes:true,caps:fx.map(cap)}});}
+else for(const k of kinds){const d=E.featureDefaults(k);const p={};
  for(const o of ['gen','loot','boss','trade','adv','recipe','recipeFurn']) if(d[o]&&['block','item'].includes(k)){p[o]=Object.assign({},d[o],{on:true});}
  if(p.recipe)p.recipe.slots=['iron_ingot','','','','stick','','','',''];
  if(p.recipeFurn)p.recipeFurn.input='iron_ingot';
