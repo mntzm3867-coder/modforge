@@ -1,0 +1,90 @@
+- Plugin class 'net.minecraftforge.gradle.internal.ForgeGradlePlugin': failed to compute value with custom source 'net.minecraftforge.gradle.shadow.net.minecraftforge.gradleutils.shared.ToolImpl$Source' with java.lang.RuntimeException: Failed to download default tool: minecraft-mavenizer-0.5.21.jar
+FAILURE: Build failed with an exception.
+* What went wrong:
+org.gradle.api.ProjectConfigurationException: A problem occurred configuring root project 'testall'.
+Caused by: org.gradle.internal.snapshot.impl.IsolationException: Could not isolate value net.minecraftforge.gradle.internal.MavenizerValueSource$Parameters_Decorated@50ef9d66 of type MavenizerValueSource.Parameters
+Caused by: java.lang.RuntimeException: Failed to download default tool: minecraft-mavenizer-0.5.21.jar
+Caused by: net.minecraftforge.gradle.shadow.net.minecraftforge.gradleutils.shared.shadow.net.minecraftforge.util.download.DownloadUtils$DownloadFailedException: Failed to download https://maven.minecraftforge.net/net/minecraftforge/minecraft-mavenizer/0.5.21/minecraft-mavenizer-0.5.21.jar
+Caused by: java.io.FileNotFoundException: Returned 404: https://maven.minecraftforge.net/net/minecraftforge/minecraft-mavenizer/0.5.21/minecraft-mavenizer-0.5.21.jar
+BUILD FAILED in 8s
+---
+	at org.gradle.configuration.internal.DefaultListenerBuildOperationDecorator$BuildOperationEmittingAction$1.run(DefaultListenerBuildOperationDecorator.java:173)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$1.execute(DefaultBuildOperationRunner.java:30)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$1.execute(DefaultBuildOperationRunner.java:27)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:67)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:60)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:167)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:60)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.run(DefaultBuildOperationRunner.java:48)
+	at org.gradle.configuration.internal.DefaultListenerBuildOperationDecorator$BuildOperationEmittingAction.execute(DefaultListenerBuildOperationDecorator.java:170)
+	at org.gradle.internal.event.BroadcastDispatch$ActionInvocationHandler.dispatch(BroadcastDispatch.java:101)
+	at org.gradle.internal.event.BroadcastDispatch$ActionInvocationHandler.dispatch(BroadcastDispatch.java:89)
+	at org.gradle.internal.event.AbstractBroadcastDispatch.dispatch(AbstractBroadcastDispatch.java:44)
+	at org.gradle.internal.event.BroadcastDispatch$SingletonDispatch.dispatch(BroadcastDispatch.java:270)
+	at org.gradle.internal.event.BroadcastDispatch$SingletonDispatch.dispatch(BroadcastDispatch.java:172)
+	at org.gradle.internal.event.AbstractBroadcastDispatch.dispatch(AbstractBroadcastDispatch.java:84)
+	at org.gradle.internal.event.AbstractBroadcastDispatch.dispatch(AbstractBroadcastDispatch.java:70)
+	at org.gradle.internal.event.BroadcastDispatch$CompositeDispatch.dispatch(BroadcastDispatch.java:382)
+	at org.gradle.internal.event.BroadcastDispatch$CompositeDispatch.dispatch(BroadcastDispatch.java:274)
+	at org.gradle.internal.event.ListenerBroadcast.dispatch(ListenerBroadcast.java:160)
+	at org.gradle.internal.event.ListenerBroadcast.dispatch(ListenerBroadcast.java:37)
+	at org.gradle.internal.dispatch.ProxyDispatchAdapter$DispatchingInvocationHandler.invoke(ProxyDispatchAdapter.java:88)
+	at jdk.proxy1/jdk.proxy1.$Proxy72.afterEvaluate(Unknown Source)
+	at org.gradle.configuration.project.LifecycleProjectEvaluator$NotifyAfterEvaluate$1.execute(LifecycleProjectEvaluator.java:247)
+	at org.gradle.configuration.project.LifecycleProjectEvaluator$NotifyAfterEvaluate$1.execute(LifecycleProjectEvaluator.java:244)
+	at org.gradle.api.internal.project.DefaultProject.stepEvaluationListener(DefaultProject.java:1525)
+	at org.gradle.configuration.project.LifecycleProjectEvaluator$NotifyAfterEvaluate.run(LifecycleProjectEvaluator.java:253)
+	... 192 more
+Caused by: java.lang.RuntimeException: Failed to download default tool: minecraft-mavenizer-0.5.21.jar
+	at net.minecraftforge.gradle.shadow.net.minecraftforge.gradleutils.shared.ToolImpl$Source.obtain(ToolImpl.java:262)
+	at net.minecraftforge.gradle.shadow.net.minecraftforge.gradleutils.shared.ToolImpl$Source.obtain(ToolImpl.java:224)
+	at org.gradle.api.internal.provider.DefaultValueSourceProviderFactory$LazilyObtainedValue.lambda$new$0(DefaultValueSourceProviderFactory.java:290)
+	at org.gradle.internal.model.CalculatedValueContainerFactory$SupplierBackedCalculator.calculateValue(CalculatedValueContainerFactory.java:71)
+	at org.gradle.internal.model.CalculatedValueContainer$CalculationState.lambda$attachValue$0(CalculatedValueContainer.java:226)
+	at org.gradle.internal.Try.ofFailable(Try.java:46)
+	at org.gradle.internal.model.CalculatedValueContainer$CalculationState.attachValue(CalculatedValueContainer.java:221)
+	at org.gradle.internal.model.CalculatedValueContainer.finalizeIfNotAlready(CalculatedValueContainer.java:194)
+	at org.gradle.internal.model.CalculatedValueContainer.finalizeIfNotAlready(CalculatedValueContainer.java:185)
+	at org.gradle.api.internal.provider.DefaultValueSourceProviderFactory$LazilyObtainedValue.obtain(DefaultValueSourceProviderFactory.java:305)
+	at org.gradle.api.internal.provider.DefaultValueSourceProviderFactory$ValueSourceProvider.calculateOwnValue(DefaultValueSourceProviderFactory.java:258)
+	at org.gradle.api.internal.provider.AbstractMinimalProvider.calculateOwnPresentValue(AbstractMinimalProvider.java:80)
+	at org.gradle.api.internal.provider.AbstractMinimalProvider.get(AbstractMinimalProvider.java:100)
+	at org.gradle.api.internal.provider.ProviderResolutionStrategy$2.resolve(ProviderResolutionStrategy.java:32)
+	at org.gradle.api.internal.file.collections.ProviderBackedFileCollection.visitChildren(ProviderBackedFileCollection.java:63)
+	at org.gradle.api.internal.file.CompositeFileCollection.visitContents(CompositeFileCollection.java:112)
+	at org.gradle.api.internal.file.AbstractFileCollection.visitStructure(AbstractFileCollection.java:358)
+	at org.gradle.api.internal.file.CompositeFileCollection.lambda$visitContents$0(CompositeFileCollection.java:112)
+	at org.gradle.api.internal.file.collections.UnpackingVisitor.add(UnpackingVisitor.java:76)
+	at org.gradle.api.internal.file.collections.DefaultConfigurableFileCollection$UnresolvedItemsCollector.visitContents(DefaultConfigurableFileCollection.java:636)
+	at org.gradle.api.internal.file.collections.DefaultConfigurableFileCollection.visitChildren(DefaultConfigurableFileCollection.java:449)
+	at org.gradle.api.internal.file.CompositeFileCollection.visitContents(CompositeFileCollection.java:112)
+	at org.gradle.api.internal.file.AbstractFileCollection.visitStructure(AbstractFileCollection.java:358)
+	at org.gradle.api.internal.file.CompositeFileCollection.lambda$visitContents$0(CompositeFileCollection.java:112)
+	at org.gradle.api.internal.file.collections.UnpackingVisitor.add(UnpackingVisitor.java:66)
+	at org.gradle.api.internal.file.collections.DefaultConfigurableFileCollection$UnresolvedItemsCollector.visitContents(DefaultConfigurableFileCollection.java:636)
+	at org.gradle.api.internal.file.collections.DefaultConfigurableFileCollection.visitChildren(DefaultConfigurableFileCollection.java:449)
+	at org.gradle.api.internal.file.CompositeFileCollection.visitContents(CompositeFileCollection.java:112)
+	at org.gradle.api.internal.file.AbstractFileCollection.getFiles(AbstractFileCollection.java:123)
+	at org.gradle.api.internal.file.collections.DefaultConfigurableFileCollection.unpackState(DefaultConfigurableFileCollection.java:115)
+	at org.gradle.internal.snapshot.impl.AbstractValueProcessor.processManaged(AbstractValueProcessor.java:127)
+	at org.gradle.internal.snapshot.impl.AbstractValueProcessor.processValue(AbstractValueProcessor.java:98)
+	at org.gradle.internal.snapshot.impl.AbstractValueProcessor.processArrayElements(AbstractValueProcessor.java:183)
+	at org.gradle.internal.snapshot.impl.AbstractValueProcessor.processArray(AbstractValueProcessor.java:176)
+	at org.gradle.internal.snapshot.impl.AbstractValueProcessor.processValue(AbstractValueProcessor.java:92)
+	at org.gradle.internal.snapshot.impl.AbstractValueProcessor.processManaged(AbstractValueProcessor.java:127)
+	at org.gradle.internal.snapshot.impl.AbstractValueProcessor.processValue(AbstractValueProcessor.java:98)
+	at org.gradle.internal.snapshot.impl.DefaultIsolatableFactory.isolate(DefaultIsolatableFactory.java:49)
+	... 297 more
+Caused by: net.minecraftforge.gradle.shadow.net.minecraftforge.gradleutils.shared.shadow.net.minecraftforge.util.download.DownloadUtils$DownloadFailedException: Failed to download https://maven.minecraftforge.net/net/minecraftforge/minecraft-mavenizer/0.5.21/minecraft-mavenizer-0.5.21.jar
+	at net.minecraftforge.gradle.shadow.net.minecraftforge.gradleutils.shared.shadow.net.minecraftforge.util.download.DownloadUtils.downloadFile(DownloadUtils.java:161)
+	at net.minecraftforge.gradle.shadow.net.minecraftforge.gradleutils.shared.shadow.net.minecraftforge.util.download.DownloadUtils.downloadFile(DownloadUtils.java:142)
+	at net.minecraftforge.gradle.shadow.net.minecraftforge.gradleutils.shared.ToolImpl$Source.obtain(ToolImpl.java:260)
+	... 334 more
+Caused by: java.io.FileNotFoundException: Returned 404: https://maven.minecraftforge.net/net/minecraftforge/minecraft-mavenizer/0.5.21/minecraft-mavenizer-0.5.21.jar
+	at net.minecraftforge.gradle.shadow.net.minecraftforge.gradleutils.shared.shadow.net.minecraftforge.util.download.DownloadUtils.connect(DownloadUtils.java:91)
+	at net.minecraftforge.gradle.shadow.net.minecraftforge.gradleutils.shared.shadow.net.minecraftforge.util.download.DownloadUtils.downloadFile(DownloadUtils.java:156)
+	... 336 more
+
+
+BUILD FAILED in 8s
+Configuration cache entry stored with 1 problem.
