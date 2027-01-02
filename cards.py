@@ -35,7 +35,7 @@ with sync_playwright() as p:
         for t in ('mods.toml','neoforge.mods.toml'):
             tp=work+'/src/main/resources/META-INF/'+t
             if os.path.exists(tp):
-                x=open(tp).read().split('[[dependencies.'); open(tp,'w').write('[[dependencies.'.join([x[0]]+[b for b in x[1:] if not re.search(r'modId\s*=\s*"[AB]"',b)]))
+                x=re.split(r'(?m)^(?=\s*\[)',open(tp).read()); open(tp,'w').write(''.join(b for b in x if not re.search(r'modId\s*=\s*.[AB].\s',b)))
         shutil.rmtree('/tmp/res/testall',ignore_errors=True)
         c=subprocess.run(['python3',root+'/ci.py',work],capture_output=True,text=True,timeout=2400)
         try: st=open('/tmp/res/testall/status.txt').read().strip()
