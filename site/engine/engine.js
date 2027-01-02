@@ -21540,7 +21540,7 @@ window.MF_ANALYZE = (function () {
       if (prim === "iceburst") {
         return "\t\tvar targets = level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, player.getBoundingBox().inflate(this.radiusF()));\n" +
           "\t\tfor (net.minecraft.world.entity.LivingEntity t : targets) {\n\t\t\tif (t == player || !(t instanceof net.minecraft.world.entity.monster.Monster)) continue;\n\t\t\tt.hurt(player.damageSources().freeze(), this.dmgF());\n\t\t\tt.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects." + slow + ", 100, 2));\n\t\t}\n" +
-          "\t\tlevel.playSound(null, player.blockPosition(), net.minecraft.sounds.SoundEvents.GLASS_BREAK, net.minecraft.sounds.SoundSource.PLAYERS, 1.0F, 0.6F);\n";
+          "\t\tlevel.playSound(null, player.blockPosition(), net.minecraft.sounds.SoundEvents.EXPERIENCE_ORB_PICKUP, net.minecraft.sounds.SoundSource.PLAYERS, 1.0F, 0.6F);\n";
       }
       if (prim === "heal") {
         return "\t\tplayer.heal(this.dmgF());\n" +
@@ -21820,6 +21820,7 @@ function s9edAddon(ed, inst) {
     var is26 = mc.indexOf("26.") === 0, pre264 = is26 && mc.indexOf("26.4") !== 0, old26 = /^26\.(1|2)($|\.)/.test(mc);
     var has = function (end) { return files.some(function (x) { return String(x.path).slice(-end.length) === end; }); };
     files.forEach(function (x) {
+        if (mc === "1.21.11" && x && typeof x.content === "string" && /AddonCaps|CapItem/.test(x.content)) x.content = x.content.replace(/player\.sendSystemMessage\((net\.minecraft\.network\.chat\.Component\.literal\(.*\))\);/g, "player.displayClientMessage($1, true);");
       if (typeof x.content !== "string") return;
       var p = String(x.path), c = x.content;
       if (/\.java$/.test(p)) {
