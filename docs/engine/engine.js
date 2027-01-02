@@ -6635,7 +6635,7 @@ function mfForgeCoreFiles(cfg, feats, opts, out, fabricJava) {
       (fA.addon.caps || []).forEach(function (cA) { names.push(cA.slug); });
     } catch (eA) {}
   });
-  if (__addonHas) { IMPORTS.addon = true; try { __addonInner = window.MF_ADDONGEN.capItemClass(isForge); } catch (eA2) { __addonInner = ""; } }
+  if (__addonHas) { IMPORTS.addon = true; try { __addonInner = window.MF_ADDONGEN.capItemClass(isForge || cfg.mc === "1.21.1"); } catch (eA2) { __addonInner = ""; } }
   /* [v14m] مشروع أسلحة God Wand فقط — لا تسجيلات block/item/food لكن العناصر الأصلية تُولَّد في mfgwweaponLoaderFiles */
   var __gwOnly = (feats || []).some(function (ff) { return ff && ff.type === "gwweapon"; });
   if (!regLines.length && !__gwOnly) { /* [fix] بلا تسجيلات؟ هوية فورج/نيو كاملة وكلاس هيكلي — لا رمي ولا انزلاق لقالب fabric */ }
@@ -6667,7 +6667,7 @@ function mfForgeCoreFiles(cfg, feats, opts, out, fabricJava) {
     imports.push("import net.minecraft.world.entity.player.Player;");
     imports.push("import net.minecraft.world.item.ItemStack;");
     imports.push("import net.minecraft.world.InteractionHand;");
-    if (isForge) {
+    if (isForge || cfg.mc === "1.21.1") {
       imports.push("import net.minecraft.world.entity.EntityType;");
       imports.push("import net.minecraft.world.InteractionResultHolder;");
     } else {
@@ -21506,7 +21506,7 @@ window.MF_ANALYZE = (function () {
       }
       if (prim === "summon") {
         return "\t\t\tfor (int i = 0; i < 2; i++) {\n\t\t\t\t" + spawnAt(entExpr("minecraft:iron_golem"), "player.blockPosition()") + "\t\t\t}\n" +
-          "\t\t\tlevel.playSound(null, player.blockPosition(), net.minecraft.sounds.SoundEvents.WOLF_AMBIENT, net.minecraft.sounds.SoundSource.PLAYERS, 1.0F, 1.0F);\n";
+          "\t\t\tlevel.playSound(null, player.blockPosition(), net.minecraft.sounds.SoundEvents.EXPERIENCE_ORB_PICKUP, net.minecraft.sounds.SoundSource.PLAYERS, 1.0F, 1.0F);\n";
       }
       if (prim === "spawn_aimed") {
         return "\t\tvar look = player.getLookAngle();\n" + spawnVel(entExpr("minecraft:fireball")) +
@@ -21540,7 +21540,7 @@ window.MF_ANALYZE = (function () {
       if (prim === "iceburst") {
         return "\t\tvar targets = level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, player.getBoundingBox().inflate(this.radiusF()));\n" +
           "\t\tfor (net.minecraft.world.entity.LivingEntity t : targets) {\n\t\t\tif (t == player || !(t instanceof net.minecraft.world.entity.monster.Monster)) continue;\n\t\t\tt.hurt(player.damageSources().freeze(), this.dmgF());\n\t\t\tt.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects." + slow + ", 100, 2));\n\t\t}\n" +
-          "\t\tlevel.playSound(null, player.blockPosition(), net.minecraft.sounds.SoundEvents." + (isLegacy ? "GLASS_BREAK" : "GENERIC_DRINK") + ", net.minecraft.sounds.SoundSource.PLAYERS, 1.0F, 0.6F);\n";
+          "\t\tlevel.playSound(null, player.blockPosition(), net.minecraft.sounds.SoundEvents.EXPERIENCE_ORB_PICKUP, net.minecraft.sounds.SoundSource.PLAYERS, 1.0F, 0.6F);\n";
       }
       if (prim === "heal") {
         return "\t\tplayer.heal(this.dmgF());\n" +
@@ -21584,9 +21584,12 @@ window.MF_ANALYZE = (function () {
         "\t}\n\n";
     }
 
+    /* الإصدارات ذات الواجهة القديمة؛ 1.21.11 وما بعده يستعمل Identifier وInteractionResult */
+    function oldApi(mc) { return mc === "1.20.1" || mc === "1.21" || mc === "1.21.1"; }
+
     /* ملفات المشروع الكاملة (fabric — النمطان) */
     function files(cfg, f, bases, loader, opts, files) {
-      var legacy = (cfg.style === "legacy21");
+      var legacy = oldApi(cfg.mc);
       var cls = mfSafeClass(f.slug);
       var pkgPath = cfg.pkg.split(".").join("/");
       var resBase = "src/main/resources/assets/" + cfg.modid + "/";
@@ -21623,7 +21626,7 @@ window.MF_ANALYZE = (function () {
         "import net.minecraft.world.item.ItemStack;",
         "import net.minecraft.world.item.CreativeModeTabs;",
         "import net.minecraft.world.level.Level;",
-        legacy ? "import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;" : "import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;"
+        legacy || cfg.mc === "1.21.11" ? "import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;" : "import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;"
       ];
       if (!legacy) {
         imports.push("import net.minecraft.core.registries.Registries;");
@@ -21637,9 +21640,9 @@ window.MF_ANALYZE = (function () {
         capItemClass(legacy) +
         "\t@Override\n\tpublic void onInitialize() {\n" +
         regs.join("\n") + "\n" +
-        (legacy
+        (legacy || cfg.mc === "1.21.11"
           ? '\t\tITEMS.forEach((rid, item) -> ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.COMBAT).register(entries -> entries.accept(item)));\n'
-          : '\t\tITEMS.forEach((rid, item) -> CreativeModeTabEvents.modifyEntriesEvent(CreativeModeTabs.COMBAT).register(entries -> entries.accept(item)));\n') +
+          : '\t\tITEMS.forEach((rid, item) -> CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.COMBAT).register(output -> output.accept(item)));\n') +
         "\t}\n\n" +
         "\tpublic static " + (legacy ? "ResourceLocation" : "Identifier") + " id(String path) {\n" +
         "\t\treturn " + (legacy ? "ResourceLocation.fromNamespaceAndPath" : "Identifier.fromNamespaceAndPath") + "(MOD_ID, path);\n\t}\n" +
@@ -21662,11 +21665,12 @@ window.MF_ANALYZE = (function () {
     }
 
     function recipeFiles(cfg, caps, legacy, files) {
-      var datBase = "src/main/resources/data/" + cfg.modid + "/" + (legacy ? "recipes" : "recipe") + "/";
+      var v1201 = cfg.mc === "1.20.1", old = oldApi(cfg.mc);
+      var datBase = "src/main/resources/data/" + cfg.modid + "/" + (v1201 ? "recipes" : "recipe") + "/";
       caps.forEach(function (c) {
-        var ing = legacy ? '{ "item": "minecraft:amethyst_shard" }' : '{ "id": "minecraft:amethyst_shard" }';
-        var ing2 = legacy ? '{ "item": "minecraft:iron_ingot" }' : '{ "id": "minecraft:iron_ingot" }';
-        var result = legacy ? '{ "item": "' + cfg.modid + ":" + c.slug + '", "count": 1 }' : '{ "id": "' + cfg.modid + ":" + c.slug + '", "count": 1 }';
+        var ing = old ? '{ "item": "minecraft:amethyst_shard" }' : '"minecraft:amethyst_shard"';
+        var ing2 = old ? '{ "item": "minecraft:iron_ingot" }' : '"minecraft:iron_ingot"';
+        var result = '{ "' + (v1201 ? "item" : "id") + '": "' + cfg.modid + ":" + c.slug + '", "count": 1 }';
         files.push({ path: datBase + c.slug + ".json", content: '{\n  "type": "minecraft:crafting_shapeless",\n  "category": "misc",\n  "ingredients": [ ' + ing + ', ' + ing2 + ' ],\n  "result": ' + result + '\n}\n' });
       });
     }
@@ -21816,6 +21820,7 @@ function s9edAddon(ed, inst) {
     var is26 = mc.indexOf("26.") === 0, pre264 = is26 && mc.indexOf("26.4") !== 0, old26 = /^26\.(1|2)($|\.)/.test(mc);
     var has = function (end) { return files.some(function (x) { return String(x.path).slice(-end.length) === end; }); };
     files.forEach(function (x) {
+        if (mc === "1.21.11" && x && typeof x.content === "string" && /AddonCaps|CapItem/.test(x.content)) x.content = x.content.replace(/player\.sendSystemMessage\((net\.minecraft\.network\.chat\.Component\.literal\(.*\))\);/g, "player.displayClientMessage($1, true);");
       if (typeof x.content !== "string") return;
       var p = String(x.path), c = x.content;
       if (/\.java$/.test(p)) {
@@ -21837,6 +21842,7 @@ function s9edAddon(ed, inst) {
         if (mc.indexOf("1.21") === 0) c = c.replace(/vc\.vertex\(m, (\w+), (\w+), 0\.0F\)\.color\(r, g, b, a\)\.endVertex\(\);/g, "vc.addVertex(m, $1, $2, 0.0F).setColor(r, g, b, a);");
         if (old26) c = c.replace(/Holder\.direct\(new ConstantValue\(([^()]*)\)\)/g, "ConstantValue.exactly($1)");
         if (mc === "1.20.1") c = c.replace(/ctx\.positionMatrix\(\)/g, "ctx.matrixStack().last().pose()");
+        if (mc === "1.20.1") c = c.replace(/\.igniteForSeconds\((\d+)(\.0F)?\)/g, ".setSecondsOnFire($1)");
         if (/\/OptGwweapon\.java$/.test(p) && !has("/GwWandItem.java")) {
           var a = c.indexOf("if (st.getItem() instanceof GwWandItem wand)");
           if (a >= 0) { var i = c.indexOf("{", a), d = 0; for (; i < c.length; i++) { if (c[i] === "{") d++; else if (c[i] === "}" && !--d) break; } c = c.slice(0, a) + c.slice(i + 1); }
